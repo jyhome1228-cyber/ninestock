@@ -158,7 +158,12 @@ async function upcomingEarnings(now) {
         });
       }
     }
-    return {id:group.region==='KR'?'earnings-kr':'earnings-us',status:results.every(x=>x.status==='fulfilled')?'current':results.some(x=>x.status==='fulfilled')?'partial':'unavailable',rows:[...records.values()]};
+    const unique = [...records.values()].filter(event => {
+      const underlying = event.symbol.replace(/\.[A-Z]$/,'');
+      const main = records.get(underlying);
+      return !main || main === event || main.time !== event.time;
+    });
+    return {id:group.region==='KR'?'earnings-kr':'earnings-us',status:results.every(x=>x.status==='fulfilled')?'current':results.some(x=>x.status==='fulfilled')?'partial':'unavailable',rows:unique};
   }));
 }
 
@@ -221,15 +226,17 @@ async function marketCalendar() {
     }
     if (!parsed) throw new Error('Missing publication schedule');
   }
+  const companySymbols = ['NYSE:NKE','NASDAQ:MU','NYSE:ORCL'];
   const companies = [
     ['2026-12-18T06:15:00+09:00','나이키 실적 발표','분기 매출과 이익률, 다음 분기 전망을 확인할 수 있어요.','나이키 IR','https://investors.nike.com/news-events/press-releases/detail/580/nike-inc-announces-second-quarter-fiscal-2027-earnings-and-conference-call'],
-    ['2026-12-18T06:30:00+09:00','마이크론 실적 설명회','현지 12월 17일 열리는 기업 실적 설명회 일정이에요. 메모리 사업과 다음 분기 전망을 확인할 수 있어요.','마이크론 IR','https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/']
+    ['2026-12-18T06:30:00+09:00','마이크론 실적 설명회','현지 12월 17일 열리는 기업 실적 설명회 일정이에요. 메모리 사업과 다음 분기 전망을 확인할 수 있어요.','마이크론 IR','https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/'],
+    ['2026-12-15T07:00:00+09:00','오라클 실적 설명회','미국 현지 12월 14일 장 마감 후 실적을 발표하고, 한국시간 15일 오전에 설명회를 열어요.','오라클 IR','https://investor.oracle.com/events-and-presentations/event-details/2026/Q2-FY27-Earnings/default.aspx']
   ];
   for (const [index,[time,...entry]] of companies.entries()) {
     const utc=Date.parse(time);
     add(utc,'실적',...entry,5);
     const official=rows.get(entry[0]+'|'+utc);
-    if (official) Object.assign(official,{symbol:index===0?'NYSE:NKE':'NASDAQ:MU',ticker:index===0?'NKE':'MU',market:'US',confirmed:true});
+    if (official) Object.assign(official,{symbol:companySymbols[index],ticker:companySymbols[index].split(':')[1],market:'US',confirmed:true});
   }
   add(Date.parse('2026-12-16T22:30:00+09:00'),'경제지표','미국 소매판매','미국 소비 지출이 얼마나 늘거나 줄었는지 볼 수 있어요.','미국 인구조사국','https://www.census.gov/retail/release_schedule.html',5);
   const providers = [
