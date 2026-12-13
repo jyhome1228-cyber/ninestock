@@ -228,6 +228,25 @@ input::placeholder{color:var(--muted)}
 .newsSwitch[hidden]{display:none}.newsSwitch{display:flex;gap:24px;margin:20px 0}
 .newsSwitch a{color:var(--muted);text-decoration:none;font-weight:650;padding:8px 0}
 .newsSwitch [aria-current]{color:var(--text);border-bottom:2px solid var(--berry)}
+.magazineGrid .magazineArticle{display:flex;flex-direction:column;color:inherit;text-decoration:none;padding:22px;transition:border-color .15s}
+.magazineArticle:hover,.magazineArticle:focus-visible{border-color:var(--berry)}
+.magazineArticle h2{font-size:18px;line-height:1.45;word-break:keep-all}
+.magazineGrid .magazineArticle p{line-height:1.7;margin:10px 0 20px;word-break:keep-all}
+.readMore{margin-top:auto;font-size:13px;font-weight:700}
+.story{max-width:698px;margin:32px auto 90px;word-break:keep-all;overflow-wrap:anywhere}
+.story header{margin:32px 0 28px;border-bottom:1px solid var(--line);padding-bottom:20px}
+.story h1{font-size:clamp(23px,3vw,30px);line-height:1.42;margin:10px 0}
+.story header p,.story footer{color:var(--muted)}
+.story h2{font-size:20px;margin:32px 0 10px}
+.story p{font-size:16px;line-height:1.95;margin-bottom:16px}
+.story footer{margin:28px 0 18px}
+.story a{color:inherit;font-weight:650}
+.story .nextStory{display:block;margin:12px 0 24px;padding:18px;border-radius:12px;background:var(--raised);text-decoration:none}
+#closeBox{display:flex;gap:12px 26px;flex-wrap:wrap;background:var(--raised);border-radius:12px;margin:14px 0;padding:14px}
+#closeBox strong{display:block;margin-top:4px;font-size:16px}
+#closeBox small{font-size:13px;color:var(--muted)}
+#closeInfo{width:100%}
+#weekendView .row,#weekendView .labels{grid-template-columns:minmax(65px,1fr) minmax(75px,1fr) 67px 24px}
 </style>
 </head>
 <body>
@@ -363,21 +382,32 @@ input::placeholder{color:var(--muted)}
   </section>
   <section id="magazineView" class="newsPage" hidden aria-labelledby="magazineTitle">
     <div class="briefTitle"><div><h1 id="magazineTitle">매거진</h1><p class="small">뉴스와 차트에서 자주 만나는 표현을 쉽게 읽어봐요.</p></div><a href="#weekly">이번 주 발표 보기</a></div>
-    <div class="magazineGrid">
-      <article class="panel magazineArticle">
-        <p class="articleTag">경제지표</p><h2>CPI와 PPI, 뭐가 달라요?</h2><p>CPI는 소비자가 내는 가격, PPI는 생산자가 받는 가격의 변화를 보여줘요.</p>
-        <details><summary>읽어보기</summary><p>발표에서 전월 대비는 최근 한 달의 움직임을, 전년 동월 대비는 1년 전과 비교한 변화를 보여줘요. 둘 다 같은 기준과 기간의 숫자를 비교하면 물가 흐름을 파악하기 쉬워요.</p><p>생산 단계의 가격이 변해도 운송비나 할인, 기업의 가격 정책에 따라 소비자 가격에는 다른 속도로 반영될 수 있어요.</p><a href="https://www.bls.gov/cpi/" target="_blank" rel="noopener">미국 노동통계국 CPI 안내</a></details>
-      </article>
-      <article class="panel magazineArticle">
-        <p class="articleTag">기업 실적</p><h2>실적 발표에서 뭘 먼저 볼까요?</h2><p>얼마나 팔았는지, 얼마나 남겼는지, 앞으로 어떻게 볼지 순서대로 읽어보세요.</p>
-        <details><summary>읽어보기</summary><p>매출과 영업이익을 전년 같은 분기와 비교하고, 사업부별로 어디에서 변화가 있었는지 확인해요. 계절 영향이 큰 업종은 직전 분기와의 비교만으로 판단하기 어려워요.</p><p>보도자료에 전망이 있다면 매출 범위와 그 전제를 함께 보세요. 실적 자료가 올라오는 시각과 경영진이 설명하는 콘퍼런스콜 시각은 다를 수 있어요.</p><a href="https://www.sec.gov/edgar/search/" target="_blank" rel="noopener">미국 SEC 기업 공시 검색</a></details>
-      </article>
-      <article class="panel magazineArticle">
-        <p class="articleTag">차트 읽기</p><h2>1분봉과 5분봉은 어떻게 봐요?</h2><p>같은 종목도 한 점이나 봉에 담기는 시간이 달라지면 모양이 달라져요.</p>
-        <details><summary>읽어보기</summary><p>1분봉은 짧은 움직임을 자세히 보기 좋고, 5분봉은 움직임을 조금 더 넓게 보여줘요. 캔들은 선택한 구간의 시작·최고·최저·마지막 가격을 함께 보여줘요.</p><p>미국 주식의 현지 발표일은 한국시간으로 다음 날일 수 있어요. 발표 일정과 차트에서 같은 시간대를 쓰는지 확인하면 발표 전후를 찾기 쉬워요.</p><a href="#overseas">해외시장 차트 열기</a></details>
-      </article>
-    </div>
-  </section>
+<div class="magazineGrid"><a class="panel magazineArticle" href="#magazine/averaging"><span class="articleTag">매매 기초</span><h2>물타기하면 손실도 줄어들까요?</h2><p>평균 단가는 낮아졌는데 계좌에서 사라진 돈은 그대로인 이유를 살펴봅니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/long-short"><span class="articleTag">매매 기초</span><h2>롱과 숏, 같은 가격을 보고 왜 반대로 웃을까요?</h2><p>한 주가 5만 원에서 4만 원이 되는 동안 두 사람의 손익을 따라갑니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/recovery"><span class="articleTag">투자 계산</span><h2>반 토막 난 주식, 50% 오르면 본전일까요?</h2><p>손실률과 회복에 필요한 수익률이 달라지는 이유는 기준 금액에 있습니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/leverage"><span class="articleTag">ETF</span><h2>3배 ETF를 이틀 들고 있으면 어떻게 될까요?</h2><p>지수가 제자리로 돌아온 이틀 동안 3배 상품은 왜 손실이 났을까요?</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/weekend"><span class="articleTag">시장 읽기</span><h2>주말 참고가가 올랐는데 장 마감 대비는 왜 파란색일까요?</h2><p>정규장 종가와 24시간 전 선물 가격을 나란히 놓고 비교해 봅니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/orders"><span class="articleTag">매매 기초</span><h2>시장가 주문을 넣었는데 왜 더 비싸게 샀을까요?</h2><p>호가창에 보이는 첫 가격으로 주문 수량 전부를 살 수 있는지 확인해요.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/split"><span class="articleTag">매매 기초</span><h2>분할 매수와 물타기는 어디서 갈릴까요?</h2><p>같은 날 같은 주식을 더 산 두 사람의 매수 계획을 비교합니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/fx"><span class="articleTag">투자 계산</span><h2>달러로는 수익인데 원화로는 손실인 이유</h2><p>해외주식 수익률에 환율이 어떻게 들어가는지 한 주로 계산해 봅니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/candles"><span class="articleTag">차트 읽기</span><h2>5분봉 하나에 가려진 급락을 찾는 법</h2><p>같은 5분을 1분봉으로 펼치면 가격이 움직인 순서가 보입니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/earnings"><span class="articleTag">시장 읽기</span><h2>매출이 늘었는데 이익은 왜 줄었을까요?</h2><p>실적 발표에서 매출, 영업이익률, 주당순이익을 연결해 읽어봅니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/inflation"><span class="articleTag">시장 읽기</span><h2>CPI와 PPI, 누가 치르는 가격일까요?</h2><p>빵 한 봉지가 공장을 떠나 마트에 도착하는 과정을 따라갑니다.</p><span class="readMore">글 읽기</span></a>
+<a class="panel magazineArticle" href="#magazine/drawdown"><span class="articleTag">투자 계산</span><h2>내 수익률과 고점 대비 하락률은 왜 다를까요?</h2><p>한 종목에 붙은 세 가지 등락률을 시작 가격으로 구분해 봅니다.</p><span class="readMore">글 읽기</span></a>
+</div>
+</section><div id="reader"><article hidden class="story" id="story-averaging"><a href="#magazine">매거진 목록</a><header><span class="articleTag">매매 기초</span><h1>물타기하면 손실도 줄어들까요?</h1><p>평균 단가는 낮아졌는데 계좌에서 사라진 돈은 그대로인 이유를 살펴봅니다.</p></header><p>10만 원에 산 주식이 8만 원이 됐어요. 이때 한 주를 더 사면 평균 단가가 9만 원으로 내려갑니다. 계좌에 찍힌 손실률이 줄어들어 한숨 돌리기 쉽죠. 그런데 지금 두 주를 모두 팔면 얼마가 남을까요?</p><h2>평균 단가와 손실액을 따로 보기</h2><p>처음에는 10만 원을 투자해 2만 원을 잃었어요. 추가 매수 후에는 18만 원을 투자해 평가액이 16만 원입니다. 손실률은 −20%에서 약 −11.1%로 줄었지만, 두 경우 모두 손실은 2만 원이에요.</p><h2>주가가 7만 원까지 밀린다면</h2><p>한 주만 보유했다면 손실은 3만 원입니다. 두 주를 보유한 경우에는 평가액 14만 원에 손실 4만 원이 됩니다. 반대로 9만 원까지 반등하면 두 주를 산 사람은 본전을 찾습니다. 한 주를 더 사면서 반등과 추가 하락이 계좌에 미치는 영향이 모두 커졌어요.</p><h2>추가 매수 전에 적어 볼 한 문장</h2><p>“이 주식을 처음 보는 오늘도 8만 원에 살 이유가 있을까?” 처음 매수한 근거와 지금 달라진 점을 적어 보세요. 이어서 추가 매수 뒤 이 회사가 내 전체 투자금에서 차지할 비중을 계산하면 결정의 크기가 보입니다.</p><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/long-short">다음 글 · 롱과 숏, 같은 가격을 보고 왜 반대로 웃을까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-long-short"><a href="#magazine">매거진 목록</a><header><span class="articleTag">매매 기초</span><h1>롱과 숏, 같은 가격을 보고 왜 반대로 웃을까요?</h1><p>한 주가 5만 원에서 4만 원이 되는 동안 두 사람의 손익을 따라갑니다.</p></header><p>두 사람이 같은 종목을 5만 원에 거래합니다. 한 사람은 주식을 한 주 샀고, 다른 사람은 한 주를 빌려서 팔았어요. 두 사람이 거래를 마무리하려면 각각 어떤 행동을 해야 할까요?</p><h2>롱은 사서 보유하는 쪽</h2><p>한 주를 산 사람이 4만 원에 팔면 1만 원 손실입니다. 반면 6만 원에 팔면 1만 원 이익이에요. 이처럼 가격이 오를 때 이익이 나는 방향을 롱이라고 합니다.</p><h2>숏은 되사야 끝나는 거래</h2><p>주식을 빌려 5만 원에 팔았다면 같은 주식을 다시 사서 돌려줘야 합니다. 4만 원에 사면 차액 1만 원이 남습니다. 8만 원까지 올랐다면 3만 원을 더 보태야 해요. 주식을 빌린 비용과 배당 관련 부담도 생길 수 있습니다.</p><h2>손실의 한도가 다릅니다</h2><p>현금으로 한 주를 사면 주가가 0원이 될 때 매수 금액을 모두 잃습니다. 주식 공매도는 주가 상승에 상한이 없어 이론상 손실에도 한도가 없어요. 선물에서 쓰는 숏도 하락 방향을 뜻하지만 증거금과 청산 조건은 해당 계약에서 따로 확인해야 합니다.</p><a class="small" href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-51" target="_blank" rel="noopener">참고 자료 · Investor.gov</a><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/recovery">다음 글 · 반 토막 난 주식, 50% 오르면 본전일까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-recovery"><a href="#magazine">매거진 목록</a><header><span class="articleTag">투자 계산</span><h1>반 토막 난 주식, 50% 오르면 본전일까요?</h1><p>손실률과 회복에 필요한 수익률이 달라지는 이유는 기준 금액에 있습니다.</p></header><p>100만 원이 50만 원으로 줄었습니다. 다음 날 계좌에 +50%가 찍히면 잔액은 75만 원이에요. 같은 숫자에 부호만 바뀌었는데 왜 25만 원이 부족할까요?</p><h2>퍼센트의 출발점 찾기</h2><p>처음 50% 하락은 100만 원의 절반인 50만 원입니다. 반등할 때는 남은 50만 원의 절반인 25만 원이 더해져요. 처음과 같은 금액을 회복하려면 현재 잔액만큼을 한 번 더 벌어야 합니다.</p><h2>내 계좌로 계산하기</h2><p>원금에서 현재 평가액을 빼고, 그 차이를 현재 평가액으로 나눠 보세요. 원금 100만 원이 80만 원이 됐다면 20만 원을 80만 원으로 나눈 25%가 필요합니다. 70만 원이 남았다면 약 42.9%가 필요해요.</p><h2>추가 입금은 구분하세요</h2><p>계좌에 20만 원을 입금하면 잔액이 다시 100만 원이 될 수 있어요. 이때 누적 입금액은 120만 원입니다. 매매 성과를 비교할 때는 입출금 기록을 함께 봐야 잔액이 늘어난 이유를 알 수 있습니다.</p><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/leverage">다음 글 · 3배 ETF를 이틀 들고 있으면 어떻게 될까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-leverage"><a href="#magazine">매거진 목록</a><header><span class="articleTag">ETF</span><h1>3배 ETF를 이틀 들고 있으면 어떻게 될까요?</h1><p>지수가 제자리로 돌아온 이틀 동안 3배 상품은 왜 손실이 났을까요?</p></header><p>어떤 지수가 첫날 100에서 110으로 올랐다가 이튿날 다시 100으로 돌아옵니다. 이 지수의 하루 수익률을 3배로 따라가는 가상의 ETF도 100에서 출발했다고 해볼게요.</p><h2>첫날은 예상대로 움직입니다</h2><p>지수가 10% 올랐으니 ETF의 목표 수익률은 +30%입니다. 목표를 정확하게 달성했다고 가정하면 ETF 가격은 130이 됩니다. 다음 날 계산은 이 130에서 시작합니다.</p><h2>둘째 날의 기준 가격</h2><p>110에서 100으로 내려오려면 약 9.09% 하락해야 합니다. 그 세 배는 약 −27.27%예요. 130에서 27.27%를 빼면 약 94.55가 남습니다. 지수는 제자리지만 ETF는 약 5.45% 손실입니다.</p><h2>상품 설명에서 찾을 단어</h2><p>‘일일’이라는 단어를 찾아보세요. 매일 목표 배율을 맞추는 상품은 보유 기간 중 가격이 움직인 순서와 폭에 따라 누적 성과가 달라집니다. 실제 상품에는 운용 비용과 추적 오차도 있어요. 인버스 상품의 목표 기간도 같은 방식으로 확인할 수 있습니다.</p><a class="small" href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-alerts/sec" target="_blank" rel="noopener">참고 자료 · Investor.gov</a><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/weekend">다음 글 · 주말 참고가가 올랐는데 장 마감 대비는 왜 파란색일까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-weekend"><a href="#magazine">매거진 목록</a><header><span class="articleTag">시장 읽기</span><h1>주말 참고가가 올랐는데 장 마감 대비는 왜 파란색일까요?</h1><p>정규장 종가와 24시간 전 선물 가격을 나란히 놓고 비교해 봅니다.</p></header><p>금요일에 한 주가 100달러로 마감했어요. 토요일 오후 선물 참고가는 95달러, 일요일 같은 시각에는 98달러였습니다. 지금 이 종목이 올랐다고 해야 할까요, 내렸다고 해야 할까요?</p><h2>주식 종가에서 출발하면</h2><p>금요일 주식 종가 100달러와 선물 참고가 98달러의 차이는 −2달러, 비율로는 −2%입니다. 주식시장이 쉬는 동안 선물이 어느 수준에서 움직이는지 가늠하는 비교예요.</p><h2>하루 전 선물 가격에서 출발하면</h2><p>95달러에서 98달러까지 3달러 올랐으니 약 +3.16%입니다. 선물 자체는 하루 동안 올랐고 여전히 정규장 종가보다 낮습니다. 두 숫자가 동시에 성립하는 이유입니다.</p><h2>월요일 시초가는 어디에서 나올까요?</h2><p>주식시장에 들어온 매수와 매도 주문이 만나 시초가가 정해집니다. 주말 선물의 마크가격과 차이가 날 수 있어요. TICKBERRY의 비교에는 1 USDT를 1달러로 보는 가정이 들어가며 국내 주식은 환율도 영향을 줍니다.</p><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/orders">다음 글 · 시장가 주문을 넣었는데 왜 더 비싸게 샀을까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-orders"><a href="#magazine">매거진 목록</a><header><span class="articleTag">매매 기초</span><h1>시장가 주문을 넣었는데 왜 더 비싸게 샀을까요?</h1><p>호가창에 보이는 첫 가격으로 주문 수량 전부를 살 수 있는지 확인해요.</p></header><p>화면에는 1만 원이 보였는데 체결 알림은 평균 1만 60원이라고 합니다. 그 사이 시세가 바뀌지 않아도 가능한 일이에요. 매도 주문이 가격마다 몇 주씩 있는지 들여다볼게요.</p><h2>첫 줄에 네 주뿐이라면</h2><p>가장 낮은 매도 호가 1만 원에 4주, 다음 호가 1만 100원에 6주가 있습니다. 이 상태에서 10주를 시장가로 사면 두 가격에 걸쳐 체결될 수 있어요. 합계는 10만 600원, 한 주 평균은 1만 60원입니다.</p><h2>1만 원 지정가라면</h2><p>매수 가격을 1만 원으로 제한하면 이 상황에서는 4주만 체결되고 나머지 6주는 대기할 수 있습니다. 이후 조건에 맞는 매도 주문이 들어오지 않으면 남은 주문은 체결되지 않을 수 있어요.</p><h2>주문 내역에서 볼 세 숫자</h2><p>주문 수량, 체결 수량, 평균 체결가를 따로 확인해 보세요. 일부만 체결된 상태에서 같은 주문을 또 넣으면 예상보다 많은 수량을 살 수 있습니다. 주문 유효 기간과 잔량도 같이 확인하세요.</p><a class="small" href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins-15" target="_blank" rel="noopener">참고 자료 · Investor.gov</a><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/split">다음 글 · 분할 매수와 물타기는 어디서 갈릴까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-split"><a href="#magazine">매거진 목록</a><header><span class="articleTag">매매 기초</span><h1>분할 매수와 물타기는 어디서 갈릴까요?</h1><p>같은 날 같은 주식을 더 산 두 사람의 매수 계획을 비교합니다.</p></header><p>매달 첫 거래일에 10만 원씩 투자하는 사람과, 가격이 떨어질 때마다 추가 매수를 결정하는 사람이 있습니다. 오늘 가격이 내려 둘 다 주식을 샀어요. 거래 내역만 보면 둘의 차이를 알기 어렵습니다.</p><h2>미리 정해 둔 기준</h2><p>첫 번째 사람은 다음 달 가격이 올라도 같은 금액을 투자합니다. 일정한 주기로 같은 금액을 나누어 투자하는 방식이에요. 두 번째 사람은 평균 단가를 낮추기 위해 하락한 시점에 매수를 늘렸습니다.</p><h2>같은 금액으로 몇 주를 살까요?</h2><p>한 주가 1만 원이면 10만 원으로 10주를 삽니다. 다음 달 5천 원이면 같은 돈으로 20주를 사요. 총 20만 원을 30주로 나누면 평균 단가는 약 6,667원입니다. 두 가격의 단순 평균인 7,500원과 차이가 나죠.</p><h2>기록에 남길 조건</h2><p>총예산과 매수 간격, 재검토할 시점을 적어 보세요. 나누어 사도 주가가 계속 하락하면 손실이 납니다. 한 회사에 돈이 얼마나 쌓이는지도 함께 확인할 필요가 있어요.</p><a class="small" href="https://www.investor.gov/introduction-investing/investing-basics/glossary/dollar-cost-averaging" target="_blank" rel="noopener">참고 자료 · Investor.gov</a><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/fx">다음 글 · 달러로는 수익인데 원화로는 손실인 이유</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-fx"><a href="#magazine">매거진 목록</a><header><span class="articleTag">투자 계산</span><h1>달러로는 수익인데 원화로는 손실인 이유</h1><p>해외주식 수익률에 환율이 어떻게 들어가는지 한 주로 계산해 봅니다.</p></header><p>미국 주식 한 주를 100달러에 샀습니다. 한 달 뒤 가격은 105달러예요. 분명히 5% 올랐는데 원화 평가액은 매수 금액보다 작아졌습니다. 거래 내역에서 어느 숫자를 찾아야 할까요?</p><h2>매수일과 평가일의 환율</h2><p>매수 시점에 1달러가 1,400원이었다면 원금은 14만 원입니다. 지금 1달러가 1,300원이라면 105달러는 13만 6,500원이에요. 원화로는 3,500원, 비율로는 2.5% 손실입니다.</p><h2>두 변화를 곱해 보세요</h2><p>달러 주가의 변화 배율은 1.05입니다. 여기에 환율 변화 배율인 1,300 ÷ 1,400을 곱하면 0.975가 나옵니다. 처음 투자한 원화의 97.5%가 남았다는 뜻입니다.</p><h2>차트와 계좌가 달라지는 지점</h2><p>현재 환율 하나로 과거 가격까지 바꿔 그린 차트에서는 보유 기간의 환율 변화가 빠집니다. 실제 원화 손익을 계산할 때는 환전 내역과 적용 환율, 수수료를 확인하세요. 이미 달러를 보유하고 있었다면 환전일과 매수일도 다를 수 있습니다.</p><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/candles">다음 글 · 5분봉 하나에 가려진 급락을 찾는 법</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-candles"><a href="#magazine">매거진 목록</a><header><span class="articleTag">차트 읽기</span><h1>5분봉 하나에 가려진 급락을 찾는 법</h1><p>같은 5분을 1분봉으로 펼치면 가격이 움직인 순서가 보입니다.</p></header><p>오전 9시부터 5분간 첫 거래는 1만 원, 마지막 거래는 1만 100원이었습니다. 상승한 캔들 한 개만 보면 평온한 아침처럼 느껴집니다. 그런데 그 사이 한때 9천 원까지 내려갔다면 어떨까요?</p><h2>몸통과 꼬리가 기록하는 것</h2><p>시가와 종가 사이가 몸통입니다. 위아래로 뻗은 꼬리 끝은 해당 구간의 최고가와 최저가를 나타내요. 이 예시에서 아래꼬리는 시가 1만 원에서 저가 9천 원까지 길게 내려갑니다.</p><h2>한 봉에 담기지 않는 순서</h2><p>먼저 1만 200원을 찍고 9천 원까지 밀렸을 수도, 먼저 9천 원으로 내려갔다가 1만 200원까지 회복했을 수도 있어요. 두 경우 모두 같은 시가와 종가로 끝나면 5분봉 모양이 같습니다.</p><h2>구간을 좁혀 확인하기</h2><p>1분봉으로 바꾸고 고가와 저가가 나온 분을 찾아보세요. 서로 다른 분에 기록됐다면 먼저 일어난 쪽을 알 수 있어요. 같은 1분 안에서 생긴 일이라면 더 짧은 간격의 자료나 체결 내역이 필요합니다.</p><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/earnings">다음 글 · 매출이 늘었는데 이익은 왜 줄었을까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-earnings"><a href="#magazine">매거진 목록</a><header><span class="articleTag">시장 읽기</span><h1>매출이 늘었는데 이익은 왜 줄었을까요?</h1><p>실적 발표에서 매출, 영업이익률, 주당순이익을 연결해 읽어봅니다.</p></header><p>한 회사가 작년 같은 분기보다 매출이 20% 늘었다고 발표했어요. 제품이 잘 팔리는 건 반가운 일입니다. 이제 매출 100원마다 영업이익이 얼마씩 남았는지 계산해 볼까요?</p><h2>매출에서 비용을 빼면</h2><p>작년 매출 100억 원에 영업비용이 90억 원이었다면 영업이익은 10억 원입니다. 올해 매출이 120억 원으로 늘고 비용이 114억 원이 됐다면 영업이익은 6억 원이에요. 영업이익률은 10%에서 5%로 낮아졌습니다.</p><h2>비용이 늘어난 이유 찾기</h2><p>원재료 단가가 올랐는지, 신제품을 출시하면서 광고비를 집중 집행했는지 살펴보세요. 같은 비용 증가라도 다음 분기에 이어질 가능성은 다릅니다. 실적 자료의 비용 항목과 경영진 설명을 연결하면 질문이 구체적이 됩니다.</p><h2>주당순이익까지 한 걸음 더</h2><p>EPS는 보통주 한 주에 돌아가는 순이익을 나타냅니다. 영업이익에서 이자와 세금 등을 반영하는 과정, 주식 수 변화도 영향을 줘요. 발표 수치와 시장 예상치를 비교할 때는 두 수치가 같은 분기와 같은 회계 기준인지 확인하세요.</p><a class="small" href="https://www.investor.gov/introduction-investing/investing-basics/glossary/earnings-share" target="_blank" rel="noopener">참고 자료 · Investor.gov</a><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/inflation">다음 글 · CPI와 PPI, 누가 치르는 가격일까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-inflation"><a href="#magazine">매거진 목록</a><header><span class="articleTag">시장 읽기</span><h1>CPI와 PPI, 누가 치르는 가격일까요?</h1><p>빵 한 봉지가 공장을 떠나 마트에 도착하는 과정을 따라갑니다.</p></header><p>밀가루 가격이 올랐다는 소식이 나왔습니다. 그런데 마트에서 사는 식빵 가격은 지난달과 같아요. 생산 단계와 소비 단계에서 가격이 다르게 움직일 수 있다는 걸 보여주는 장면입니다.</p><h2>생산자가 받는 가격</h2><p>미국 생산자물가지수인 PPI는 국내 생산자가 상품과 서비스를 팔고 받는 가격의 변화를 측정합니다. 제분업체가 빵 공장에 밀가루를 공급하고 받는 가격을 한 가지 예로 들 수 있습니다.</p><h2>소비자가 내는 가격</h2><p>미국 소비자물가지수인 CPI는 도시 소비자가 구입하는 상품과 서비스의 가격 변화를 측정합니다. 빵 공장이 미리 계약한 가격에 밀가루를 사거나 마트가 할인 행사를 하면 소비자 가격은 당분간 유지될 수 있어요. 두 지수는 조사 대상과 가중치에도 차이가 있습니다.</p><h2>발표 제목에서 비교 기간 찾기</h2><p>전월 대비는 직전 달과, 전년 동월 대비는 1년 전 같은 달과 비교합니다. 작년 같은 달 100, 지난달 104, 이번 달 103이라면 전년 대비로는 3% 상승하고 전월 대비로는 약 0.96% 하락한 셈입니다.</p><a class="small" href="https://www.bls.gov/bls/questions-and-answers.htm" target="_blank" rel="noopener">참고 자료 · 미국 노동통계국</a><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/drawdown">다음 글 · 내 수익률과 고점 대비 하락률은 왜 다를까요?</a><a href="#magazine">매거진 목록</a></article>
+<article hidden class="story" id="story-drawdown"><a href="#magazine">매거진 목록</a><header><span class="articleTag">투자 계산</span><h1>내 수익률과 고점 대비 하락률은 왜 다를까요?</h1><p>한 종목에 붙은 세 가지 등락률을 시작 가격으로 구분해 봅니다.</p></header><p>계좌에는 +20%, 차트에는 고점 대비 −20%, 오늘 등락률에는 +5%가 표시돼요. 셋 다 같은 주식 이야기입니다. 오늘 가격을 12만 원으로 놓고 각각 어디서 출발했는지 거꾸로 따라가 봅니다.</p><h2>내가 산 가격은 10만 원</h2><p>10만 원에 한 주를 샀다면 지금 평가차익은 2만 원입니다. 매수 금액 10만 원으로 나누면 +20%예요. 여러 번 샀다면 평균 매수 단가와 현재 가격을 비교할 수 있습니다.</p><h2>차트의 고점은 15만 원</h2><p>고점에서 현재까지는 3만 원이 줄었습니다. 15만 원을 기준으로 계산하면 −20%입니다. 조회 기간을 짧게 바꿔 15만 원이 화면에서 빠지면 해당 기간 고점 대비 하락률도 달라질 수 있어요.</p><h2>어제 종가가 약 11만 4,286원이라면</h2><p>현재가 12만 원은 전 거래일 종가보다 약 5% 높습니다. 같은 가격을 보고도 세 가지 답이 나왔어요. 다음에 숫자가 서로 어긋나 보이면 등락률 옆에 매수일, 고점 날짜, 직전 거래일을 각각 써 보세요.</p><footer class="small">설명을 위한 가상 사례입니다. 계산에서 세금과 거래 비용은 제외했어요.</footer><a class="nextStory" href="#magazine/averaging">다음 글 · 물타기하면 손실도 줄어들까요?</a><a href="#magazine">매거진 목록</a></article>
+</div>
   <div class="intro" id="marketIntro"><h1 id="marketTitle">주식 차트</h1></div>
   <div class="desk" id="marketDesk">
   <section class="panel workbench" id="stockChart" aria-label="가격 차트">
@@ -440,16 +470,17 @@ input::placeholder{color:var(--muted)}
   <div class="layout">
     <section class="panel chartPanel" aria-label="선택 종목 차트">
       <div class="chartTop"><div><h2 id="name">엔비디아</h2><div class="price" id="price">—</div><p class="metric" id="change">24시간 전 대비 —</p></div></div>
+      <div id="closeBox"><div><small id="closeDate">정규장 종가</small><strong id="closePrice">—</strong></div><div><small>장 마감 대비</small><strong id="closeDiff">—</strong></div><span class="small" id="closeInfo"></span></div>
       <div class="chartControls"><div class="seg" id="periods" aria-label="차트 범위"><button data-period="24h" aria-pressed="true">24시간</button><button data-period="7d" aria-pressed="false">7일</button></div><span class="small" id="chartState" role="status">차트 불러오는 중</span></div>
       <canvas id="chart" role="img" aria-label="선택 종목의 마크가격 추이"></canvas>
       <div class="details small"><span id="contract">Binance Futures · NVDAUSDT</span><span id="updated">갱신 —</span><span id="fxNote"></span></div>
     </section>
     <section class="panel listPanel" aria-labelledby="market"><div class="toolbar"><h2 id="market">참고가 제공 종목</h2><span class="small" id="total"></span></div>
       <div class="filters"><div class="seg" id="filters" aria-label="종목 필터"><button data-filter="all" aria-pressed="true">전체</button><button data-filter="kr" aria-pressed="false">한국</button><button data-filter="us" aria-pressed="false">미국</button><button data-filter="watch" aria-pressed="false">관심</button></div></div>
-      <div class="labels small"><span>종목</span><span class="num">참고가</span><span class="num">24시간</span><span></span></div><div id="rows"></div>
+      <div class="labels small"><span>종목</span><span class="num">참고가</span><span class="num">마감 대비</span><span></span></div><div id="rows"></div>
     </section>
   </div>
-  <p class="foot small">장외 참고가는 바이낸스 무기한선물 마크가격입니다. 24시간 변동률은 같은 선물의 24시간 전 마크가격과 비교합니다. 달러 표시는 1 USDT를 1 USD로 간주한 참고값이에요. 원화 표시는 여기에 원·달러 환율을 적용해요.</p>
+  <p class="foot small">장 마감 대비는 주식 정규장 종가와 선물 참고가의 차이로, 다음 거래일 시초가와 다를 수 있어요. 장외 참고가는 바이낸스 무기한선물 마크가격입니다. 24시간 변동률은 같은 선물의 24시간 전 마크가격과 비교합니다. 달러 표시는 1 USDT를 1 USD로 간주한 참고값이에요. 원화 표시는 여기에 원·달러 환율을 적용해요.</p>
   <p class="foot small"><a href="https://www.binance.com/en/futures/NVDAUSDT" target="_blank" rel="noopener">Binance Futures</a> · <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter 환율</a></p>
   </section>
 </main>
@@ -634,6 +665,45 @@ function buildRows() {
   $('rows').append(empty);
 }
 
+const verifiedCloses=new Set();
+let checkingCloses=false;
+async function refreshCloses(){
+  if(checkingCloses||document.hidden||$('weekendView').hidden)return;
+  checkingCloses=true;
+  verifiedCloses.clear();
+  await Promise.allSettled(assets.map(async a=>{
+    try{
+      const kr=a.region==='kr';
+      const result=kr?await fetchKoreanHistory(a.ticker,'day'):await fetchUsChart(homeStockSymbols[a.ticker],'5D');
+      const clock=kr?dateStamp(Date.now()):newYorkMarketClock.formatToParts(Date.now()).filter(p=>p.type!=='literal').map(p=>p.value).join('');
+      const rows=result.rows.filter(r=>/^\d{8}$/.test(r[0])&&valid(r[4])&&r[0]+(kr?'1530':'1600')<=clock);
+      const last=rows.at(-1);
+      if(!last||last[0]<homeCloseQuotes[a.symbol]?.date)return;
+      homeCloseQuotes[a.symbol]={date:last[0],price:last[4],prev:rows.at(-2)?.[4],points:rows.slice(-10).map(r=>r[4])};
+      if(!result.stale)verifiedCloses.add(a.symbol);
+    }finally{if(rowNodes.size)render();}
+  }));
+  checkingCloses=false;
+  saveHomePrices();
+}
+setInterval(refreshCloses,180000);
+function closingGap(asset){
+  const close=homeCloseQuotes[asset.symbol], mark=quoteMap.get(asset.symbol)?.price;
+  const base=asset.region==='kr'?(valid(fx?.rate)?close?.price/fx.rate:null):close?.price;
+  return {close,mark,base,move:percent(mark,base)};
+}
+function showGap(){
+  const {close,mark,base,move}=closingGap(selected);
+  const kr=selected.region==='kr';
+  $('closeDate').textContent=(close?shortTradingDate(close.date)+' '+['일','월','화','수','목','금','토'][tradingDayOfWeek(close.date)]+'요일 ':'')+'정규장 종가';
+  $('closePrice').textContent=displayEquity(close?.price,homeStockSymbols[selected.ticker]);
+  const ready=move!==null&&(currency==='USD'||valid(fx?.rate));
+  const diff=ready?(currency==='KRW'?Math.round(mark*fx.rate)-Math.round(base*fx.rate):Math.round(mark*100)-Math.round(base*100)):0;
+  $('closeDiff').textContent=ready?(diff>0?'+':diff<0?'−':'')+(currency==='KRW'?whole.format(Math.abs(diff))+'원':'$'+decimal.format(Math.abs(diff)/100))+' ('+signed(move)+')':'—';
+  $('closeDiff').className=ready?color(move):'';
+  $('closeInfo').textContent=[!verifiedCloses.has(selected.symbol)?'저장된 종가 기준':'',!valid(mark)?'참고가 수신 대기':!ready?'환율 확인 중':kr?'현재 적용 환율로 비교':'1 USDT를 1달러로 계산','주식 종가와 선물 참고가 비교'].filter(Boolean).join(' · ');
+  $('weekendView').querySelector('a[href*="binance.com"]').href='https://www.binance.com/en/futures/'+selected.symbol;
+}
 function render() {
   const quote = quoteMap.get(selected.symbol);
   const delta = percent(quote?.price, reference.get(selected.symbol)?.price);
@@ -644,6 +714,7 @@ function render() {
   $('price').textContent = format(quote?.price);
   $('change').textContent = '24시간 전 대비 ' + signed(delta);
   $('change').className = 'metric ' + color(delta);
+  if(!$('weekendView').hidden)showGap();
   $('contract').textContent = 'Binance Futures · ' + selected.symbol;
   $('updated').textContent = quote ? '갱신 ' + timeFmt.format(quote.time) + ' KST' : '갱신 —';
   $('fxNote').textContent = currency === 'USD' ? 'USDT를 달러로 표시'
@@ -658,7 +729,7 @@ function render() {
     row.classList.toggle('active', asset === selected);
     select.setAttribute('aria-pressed', String(asset === selected));
     const item = quoteMap.get(asset.symbol);
-    const move = percent(item?.price, reference.get(asset.symbol)?.price);
+    const move = closingGap(asset).move;
     value.textContent = format(item?.price);
     change.textContent = signed(move);
     change.className = 'num ' + color(move);
@@ -2334,11 +2405,14 @@ function applyMarket() {
   renderPicks();
   $('briefHome').hidden = !home;
   $('weeklyView').hidden = route !== 'weekly';
-  $('magazineView').hidden = route !== 'magazine';
+  const story=route==='magazine' && document.getElementById('story-'+linkedSymbol);
+  for(const page of $('reader').children)page.hidden=page!==story;
+  $('magazineView').hidden = route !== 'magazine'||!!story;
   $('marketIntro').hidden = weekend || newsroom || home;
   $('marketDesk').hidden = weekend || newsroom || home;
   $('weekendView').hidden = !weekend;
   document.title = 'TICKBERRY · '+(route==='watch'?'관심주식':route === 'weekly' ? '발표 일정' : route === 'magazine' ? '매거진' : route === 'news' ? '시장 뉴스' : '시장 일정과 주식 차트');
+  if(story)document.title=story.querySelector('h1').textContent+' · TICKBERRY';
   window.scrollTo(0,0);
   if (route === 'weekly') {
     const weekday = new Date(calendarDay(Date.now())+9*3600000).getUTCDay();
@@ -2353,7 +2427,7 @@ function applyMarket() {
     clearInterval(activeTradeTimer);
     activeTradeSocket?.close();
     activeTradeSocket=null;
-    if (weekend) draw();
+    if (weekend) {draw();refreshCloses();}
     return;
   }
   stockRange = '1D';
