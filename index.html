@@ -321,7 +321,7 @@ input::placeholder{color:var(--muted)}
       </div>
     </div>
     <div class="quoteSummary" id="cryptoSummary" hidden>
-      <div><div class="quotePrice" id="cryptoPrice">—</div><p class="quoteChange" id="cryptoChange">전날 대비 —</p></div>
+      <div><div class="quotePrice" id="cryptoPrice">—</div><p class="quoteChange" id="cryptoChange" aria-live="polite">전날 대비 —</p><p class="small" id="chartComparisonBasis" hidden></p></div>
       <p class="quoteTime" id="cryptoUpdated">Coinbase 시세 불러오는 중</p>
     </div>
     <div class="chartOptions">
@@ -682,7 +682,24 @@ const cryptoNames = {BTCUSD:'비트코인',ETHUSD:'이더리움',SOLUSD:'솔라�
 const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
 const pageSize = 16;
 let updateKoreanCurrency, koreanChartObserver;
-let chartMode = 'simple', stockRange = '1D', stockStyle = 'line';
+let chartMode = 'simple', stockRange = '1D', stockStyle = 'line', chartComparison;
+const comparisonLabels = {'5D':'5일','1M':'1달','3M':'3달','12M':'1년'};
+const comparisonMonths = {'1M':1,'3M':3,'12M':12};
+
+function comparisonCutoff(stamp,months) {
+  const year=Number(stamp.slice(0,4)),month=Number(stamp.slice(4,6))-1;
+  const dayOfMonth=Number(stamp.slice(6,8));
+  const lastDay=new Date(Date.UTC(year,month-months+1,0)).getUTCDate();
+  return Date.UTC(year,month-months,Math.min(dayOfMonth,lastDay));
+}
+
+function selectChartRange(rows,range) {
+  const months=comparisonMonths[range];
+  if (!months || !rows.length) return rows;
+  const threshold=new Date(comparisonCutoff(rows.at(-1)[0],months)).toISOString().slice(0,10).replaceAll('-','');
+  const start=rows.findLastIndex(row=>row[0].slice(0,8)<=threshold);
+  return rows.slice(start>0?start:0);
+}
 const chartIntervals = {'1D':'5','5D':'30','1M':'D','3M':'D','12M':'D'};
 const chartStyles = {line:'2',area:'3',candle:'1'};
 const catalogItems = [];
@@ -714,8 +731,7 @@ function renderCryptoQuotes() {
   const close = previousPrice(item);
   const movement = percent(quote?.price,close);
   $('cryptoPrice').textContent = formatCrypto(quote?.price);
-  $('cryptoChange').textContent = '전날 대비 ' + signed(movement);
-  $('cryptoChange').className = 'quoteChange ' + color(movement);
+  renderChartComparison(item.symbol,'전날 대비',movement);
   $('cryptoClose').textContent = formatCrypto(close);
   $('cryptoHigh').textContent = formatCrypto(quote?.high);
   $('cryptoLow').textContent = formatCrypto(quote?.low);
@@ -948,7 +964,7 @@ function openFromCatalog(symbol) {
 }
 
 const koreanSeries = new Map();
-const krxLimits = {'5D':5,'1M':22,'3M':66,'12M':252};
+const fiveDayCandles = 5;
 
 const koreanStorageKey = 'marketview:recent-krx';
 function readKoreanHistory() {
@@ -1013,8 +1029,8 @@ async function drawKoreanStock(symbol,view,{retryOnFailure=true}={}) {
     const regular=minute?.rows.filter(row=>row[0].slice(0,8)===minuteDate && row[0].slice(8)>='0900' && row[0].slice(8)<='1530');
     const bars=regular?.length?aggregateMinutes(regular,size):[];
     const useMinutes=bars.length>=2 && (!dayRow || minuteDate>=dayRow[0]);
-    const dayCount=krxLimits[range]||5;
-    const rows=useMinutes?bars:daily?.rows.slice(-dayCount)||[];
+    const dailyRows=daily?.rows||[];
+    const rows=useMinutes?bars:comparisonMonths[range]?selectChartRange(dailyRows,range):dailyRows.slice(-fiveDayCandles);
     if (!rows.length) return false;
     const last=rows.at(-1),stamp=last[0].slice(0,8),priorSession=stamp<today;
     const ended=useMinutes && regular.at(-1)[0].slice(8)==='1530';
@@ -1091,6 +1107,22 @@ function aggregateMinutes(rows,size=5) {
 
 function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
   const type = stockStyle;
+  const range = stockRange;
+  if (comparisonLabels[range]) {
+    const first=rows[0],last=rows.at(-1);
+    if (rows.length>=2 && valid(first[4]) && valid(last[4])) {
+      const months=comparisonMonths[range];
+      const threshold=months?new Date(comparisonCutoff(last[0],months)).toISOString().slice(0,10).replaceAll('-',''):null;
+      const fiveDaysCovered=frame==='multi'
+        ? comparisonCutoff(last[0],0)-comparisonCutoff(first[0],0)>=4*day
+        : rows.length>=fiveDayCandles;
+      chartComparison={
+        symbol:activeStock,range,start:first[0],end:last[0],baseline:first[4],price:last[4],
+        complete:threshold?first[0].slice(0,8)<=threshold:fiveDaysCovered
+      };
+    } else chartComparison=null;
+    renderChartComparison(activeStock);
+  }
   const withVolume = chartMode === 'detail' && rows.some(row => row[5]>0) && (frame === 'day' || denomination === 'USD' && activeStock.startsWith('COINBASE:'));
   const canvas = document.createElement('canvas');
   canvas.className = 'kr-chart';
@@ -1166,7 +1198,7 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       });
     }
     if (type !== 'candle') {
-      const stroke = trendStroke(percent(rows.at(-1)[4],rows[0][1]));
+      const stroke = trendStroke(percent(rows.at(-1)[4],rows[0][comparisonLabels[range]?4:1]));
       const trace = () => rows.forEach((row,index) => index ? ctx.lineTo(x(index),y(row[4])) : ctx.moveTo(x(index),y(row[4])));
       if (type === 'area') {
         ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pointStart,bottom); ctx.closePath();
@@ -1230,14 +1262,41 @@ function displayEquity(value,symbol) {
     : valid(fx?.rate) ? '$'+decimal.format(value/fx.rate) : '—';
 }
 
+function renderChartComparison(symbol,dailyLabel,dailyChange=null) {
+  const output=$('cryptoChange'),basis=$('chartComparisonBasis');
+  const period=comparisonLabels[stockRange];
+  basis.hidden=true;
+  let value=dailyChange;
+  let text=dailyLabel+' '+signed(value);
+  if (period) {
+    value=null;
+    text=period+' 대비 —';
+    const comparison=chartComparison;
+    if (comparison?.symbol===symbol && comparison.range===stockRange) {
+      const {baseline,price,start,end,complete}=comparison;
+      value=percent(price,baseline);
+      const amount=price-baseline;
+      const formatted=amount===0?(currency==='USD'?'$0.00':'0원'):displayEquity(Math.abs(amount),symbol);
+      const hasAmount=formatted!=='—';
+      const direction=formatted==='0원'||formatted==='$0.00'?'':amount>0?'+':'-';
+      text=(complete?period:'표시 구간')+' 대비 '+(hasAmount?direction+formatted+' ('+signed(value)+')':signed(value));
+      const crossesYear=start.slice(0,4)!==end.slice(0,4);
+      const date=stamp=>(crossesYear?stamp.slice(0,4)+'/':'')+shortTradingDate(stamp);
+      basis.textContent=date(start)+' ~ '+date(end)+' · 차트 기준';
+      basis.hidden=false;
+    }
+  }
+  if(output.textContent!==text) output.textContent=text;
+  output.className='quoteChange '+color(value);
+}
+
 function renderEquitySummary(symbol) {
   const quote = equitySummaries.get(symbol);
   if (activeStock !== symbol || symbol.startsWith('COINBASE:')) return;
   const value = quote?.price;
   const change = percent(value,quote?.prev);
   $('cryptoPrice').textContent = displayEquity(value,symbol);
-  $('cryptoChange').textContent = change === null ? '이전 거래일 대비 —' : '이전 거래일 대비 ' + signed(change);
-  $('cryptoChange').className = 'quoteChange ' + color(change);
+  renderChartComparison(symbol,'이전 거래일 대비',change);
   $('cryptoClose').textContent = displayEquity(quote?.prev,symbol);
   $('cryptoHigh').textContent = displayEquity(quote?.high,symbol);
   $('cryptoLow').textContent = displayEquity(quote?.low,symbol);
@@ -1274,9 +1333,12 @@ async function stockHistory(symbol,view) {
   try {
     const payload = await fetchUsChart(symbol,range);
     if (!view.isConnected) return;
-    if (payload.summary) equitySummaries.set(symbol,payload.summary);
+    const last=payload.rows.at(-1);
+    const summary=payload.summary || (last?{price:last[4],prev:payload.rows.at(-2)?.[4],high:last[2],low:last[3],stamp:last[0]}:null);
+    if (summary) equitySummaries.set(symbol,summary);
     renderEquitySummary(symbol);
-    const rows = today ? aggregateMinutes(payload.rows,size) : payload.rows.slice(-(krxLimits[range] || 252));
+    const rows = today ? aggregateMinutes(payload.rows,size)
+      : range==='5D'?payload.rows.slice(-fiveDayCandles):selectChartRange(payload.rows,range);
     if (rows.length < 2) throw new Error('Missing chart history');
     paintMarketSeries(view,rows,today?'minute':'day',Boolean(payload.stale),'USD');
   } catch {
@@ -1311,7 +1373,8 @@ async function cryptoHistory(symbol,view) {
   const end = Date.now();
   const today = range === '1D';
   const resolution = today ? (chartGranularity === '1m' ? 60 : 300) : range === '5D' ? 3600 : 86400;
-  const start = today ? koreanMidnight(end) : end - ({'5D':5,'1M':30,'3M':90,'12M':365}[range]||30)*day;
+  const start = today ? koreanMidnight(end) : range==='5D'?end-5*day
+    :comparisonCutoff(dateStamp(end),comparisonMonths[range])-day;
   const size = resolution * 1000 * 260;
   const key = product + ':' + range + ':' + resolution;
   let cached = marketChartRequests.get(key);
@@ -1333,7 +1396,7 @@ async function cryptoHistory(symbol,view) {
     const rows = await cached.data;
     if (!view.isConnected) return;
     if (rows.length < 2) throw new Error('Missing crypto candles');
-    paintMarketSeries(view,rows,today?'minute':range==='5D'?'multi':'day',false,'USD');
+    paintMarketSeries(view,selectChartRange(rows,range),today?'minute':range==='5D'?'multi':'day',false,'USD');
   } catch {
     if (marketChartRequests.get(key) === cached) marketChartRequests.delete(key);
     if (view.isConnected) showMarketChartError(symbol,view);
@@ -1395,6 +1458,7 @@ function showStock(symbol) {
   activeTradeSocket=null;
   oldStream?.close();
   activeStock = symbol;
+  chartComparison=null;
   const crypto = symbol.startsWith('COINBASE:');
   const equity = stockCurrency(symbol) !== null && !crypto;
   if (!crypto && chartGranularity === '1s') chartGranularity = '5m';
