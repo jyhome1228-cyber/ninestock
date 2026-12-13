@@ -153,6 +153,31 @@ input::placeholder{color:var(--muted)}
 #homeWatchState{margin-top:9px}
 @media(max-width:900px){.homeGrid{grid-template-columns:minmax(0,1fr) minmax(255px,290px)}.homeIndices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.homeGrid{grid-template-columns:1fr}.homePanel .briefGrid{grid-template-columns:1fr}.homeIndexValue{font-size:17px}.homeWatchLink{grid-template-columns:1fr minmax(45px,.7fr) 91px}}
+.newsDesk{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,304px);gap:20px;align-items:start}
+.newsDeskMain,.newsDeskSide{min-width:0;display:grid;gap:16px}
+.newsModeBar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.newsFeedPanel{padding:20px;min-width:0}
+.newsFeedPanel h2{font-size:17px;margin:0}
+.newsFeedPanel p{margin:0}
+.feedFeatureGrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 22px;margin-top:12px}
+.feedFeatureGrid .feedStory:first-child{grid-row:span 2;background:var(--raised);border-radius:10px;padding:20px;min-height:160px;align-content:center}
+.feedFeatureGrid .feedStory:first-child .feedHeadline{font-size:clamp(19px,2.3vw,27px);line-height:1.35}
+.feedStory{display:grid;gap:5px;min-width:0;padding:11px 0;border-bottom:1px solid var(--line)}
+.feedStory:last-child,.feedFeatureGrid .feedStory:first-child{border-bottom:0}
+.feedHeadline{font-weight:650;line-height:1.48;text-decoration:none;overflow-wrap:anywhere}
+.feedHeadline:hover{text-decoration:underline}
+.feedMeta{color:var(--muted);font-size:12px;line-height:1.5}
+.feedDate{font-size:13px;color:var(--muted);margin:16px 0 0}
+.feedNotice{color:var(--muted);font-size:13px;padding-top:12px}
+.newsMarketList{display:grid;grid-template-columns:1fr 1fr;margin:10px 0}
+.newsMarketTile{padding:11px 8px;min-width:0;border-top:1px solid var(--line)}
+.newsMarketTile h3{margin:0;font-size:12px;font-weight:500;color:var(--muted)}
+.newsMarketTile .homeIndexValue{font-size:15px;overflow-wrap:anywhere}
+.newsMarketTile .miniIndex{height:26px}
+.newsSourceLinks{display:grid;gap:6px;margin-top:8px;font-size:13px}
+.feedHomeLinks .feedStory{padding:7px 0;font-size:14px}
+@media(max-width:780px){.newsDesk{grid-template-columns:1fr}.newsDeskSide{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.newsDeskSide,.feedFeatureGrid{grid-template-columns:1fr}.feedFeatureGrid .feedStory:first-child{grid-row:auto;min-height:108px;padding:14px}.newsFeedPanel{padding:15px}}
 </style>
 </head>
 <body>
@@ -165,6 +190,7 @@ input::placeholder{color:var(--muted)}
       <a href="#overseas" data-market="overseas">해외시장</a>
       <a href="#crypto" data-market="crypto">가상화폐</a>
       <a href="#overnight" data-market="overnight">주말시장</a>
+      <a href="#news" data-market="news">뉴스</a>
       <a href="#magazine" data-market="magazine">매거진</a>
       <a href="#weekly" data-market="weekly">위클리뉴스</a>
     </nav>
@@ -191,6 +217,11 @@ input::placeholder{color:var(--muted)}
           <div class="briefGrid" id="briefGrid" aria-live="polite"></div>
           <p class="small newsState" id="homeNewsState">공개 일정을 불러오는 중이에요.</p>
         </section>
+        <section class="panel homePanel" aria-labelledby="feedHomeTitle">
+          <div class="homePanelHead"><h2 id="feedHomeTitle">시장 뉴스</h2><a href="#news">뉴스 전체 보기</a></div>
+          <div id="feedHomeLinks" class="feedHomeLinks"></div>
+          <p class="small homeNote" id="feedHomeStatus">뉴스를 확인하고 있어요.</p>
+        </section>
       </div>
       <aside class="panel homePanel homeWatch" aria-labelledby="homeWatchTitle">
         <div class="homePanelHead"><h2 id="homeWatchTitle">관심 종목</h2><button type="button" id="homeOnlyWatch" aria-pressed="false">관심만</button></div>
@@ -200,6 +231,50 @@ input::placeholder{color:var(--muted)}
       </aside>
     </div>
   </div>
+  <section id="marketNewsView" class="newsPage" hidden aria-labelledby="marketNewsTitle">
+    <div class="briefTitle">
+      <div><h1 id="marketNewsTitle">시장 뉴스</h1><p class="small">기업과 경제기관의 최신 소식 · 한국시간</p></div>
+      <a href="#weekly">이번 주 발표 일정</a>
+    </div>
+    <div class="newsDesk">
+      <div class="newsDeskMain">
+        <div class="newsModeBar">
+          <div class="seg" id="feedModes" aria-label="뉴스 보기">
+            <button type="button" data-mode="latest" aria-pressed="true">소식</button>
+            <button type="button" data-mode="breaking" aria-pressed="false">속보</button>
+            <button type="button" data-mode="official" aria-pressed="false">공식 발표</button>
+          </div>
+          <div class="seg" id="feedRegions" aria-label="뉴스 지역">
+            <button type="button" data-region="all" aria-pressed="true">전체</button>
+            <button type="button" data-region="kr" aria-pressed="false">국내</button>
+            <button type="button" data-region="global" aria-pressed="false">해외</button>
+          </div>
+        </div>
+        <section class="panel newsFeedPanel" id="feedFeatured" aria-labelledby="feedFeaturedTitle" hidden>
+          <h2 id="feedFeaturedTitle">최근 주요 소식</h2><div class="feedFeatureGrid" id="feedFeatureGrid"></div>
+        </section>
+        <section class="panel newsFeedPanel" aria-labelledby="feedAllTitle">
+          <h2 id="feedAllTitle">전체 소식</h2>
+          <p id="feedStatus" class="feedNotice" role="status">뉴스를 확인하고 있어요.</p>
+          <div id="feedList"></div>
+        </section>
+      </div>
+      <aside class="newsDeskSide">
+        <section class="panel newsFeedPanel" aria-labelledby="feedMarketTitle">
+          <h2 id="feedMarketTitle">지금 시장</h2>
+          <div class="newsMarketList" id="feedMarkets"></div>
+          <p class="feedMeta">지수는 최근 거래일 · 비트코인은 Coinbase · 환율은 고시값</p>
+        </section>
+        <section class="panel newsFeedPanel" aria-labelledby="feedXTitle">
+          <h2 id="feedXTitle">X 공식 계정</h2>
+          <div class="newsSourceLinks">
+            <a href="https://x.com/federalreserve" target="_blank" rel="noopener">미국 연방준비제도</a>
+            <a href="https://x.com/BLS_gov" target="_blank" rel="noopener">미국 노동통계국</a>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </section>
   <section id="weeklyView" class="newsPage" hidden aria-labelledby="weeklyTitle">
     <div class="briefTitle"><div><h1 id="weeklyTitle">위클리뉴스</h1><p class="small">시장이 주목하는 발표와 실적을 한국시간으로 확인해요.</p></div></div>
     <div class="weeklyFocus" id="weeklyFocus" aria-live="polite"></div>
@@ -1584,6 +1659,7 @@ function buildDashboard() {
 }
 
 function renderHomeIndices() {
+  renderFeedMarkets();
   if ($('homeHub').hidden) return;
   $('dashboardClock').textContent=displayDate(Date.now())+' · 한국시간';
   let missing=0;
@@ -1629,7 +1705,7 @@ function renderHomeWatch() {
 }
 
 async function loadHomeDashboard() {
-  if ($('homeHub').hidden || homeDashboardBusy || Date.now()-homeDashboardFetch<120000) return;
+  if (($('homeHub').hidden && $('marketNewsView').hidden) || homeDashboardBusy || Date.now()-homeDashboardFetch<120000) return;
   homeDashboardBusy=true;
   homeDashboardFetch=Date.now();
   renderHomeIndices();
@@ -1691,6 +1767,136 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 
+let feedMode='latest',feedRegion='all',feedRefresh=0,feedBusy=false,feedBitcoin=null;
+let feedData=homeSeed.news||null;
+const feedMarketViews=new Map();
+
+function makeFeedStory(article) {
+  const row=element('article','feedStory');
+  const link=element('a','feedHeadline',article.title);
+  link.href=article.url;
+  link.target='_blank';
+  link.rel='noopener';
+  const time=element('time','',timeFmt.format(article.time));
+  time.dateTime=new Date(article.time).toISOString();
+  const meta=element('div','feedMeta',article.source+' · ');
+  meta.append(time);
+  row.append(meta,link);
+  return row;
+}
+
+function renderMarketFeed() {
+  const articles=(feedData?.articles||[]).filter(article=>Date.now()-article.time<=30*newsDay);
+  if (!$('homeHub').hidden) {
+    $('feedHomeLinks').replaceChildren(...articles.slice(0,2).map(makeFeedStory));
+    $('feedHomeStatus').hidden=articles.length>0;
+    $('feedHomeStatus').textContent=feedBusy?'뉴스를 확인하고 있어요.':'최근 소식을 확인하지 못했어요.';
+  }
+  if ($('marketNewsView').hidden) return;
+  const inRegion=articles.filter(article=>feedRegion==='all'||article.region===feedRegion);
+  const byMode=feedMode==='breaking'
+    ? inRegion.filter(article=>Date.now()-article.time<=12*3600000)
+    : feedMode==='official'?inRegion.filter(article=>article.type==='agency'):inRegion;
+  const lead=feedMode==='latest'?byMode.filter(article=>Date.now()-article.time<=7*newsDay).slice(0,3):[];
+  $('feedFeatured').hidden=!lead.length;
+  $('feedFeatureGrid').replaceChildren(...lead.map(makeFeedStory));
+  const emptyBreaking=feedMode==='breaking'&&!byMode.length&&inRegion.length>0;
+  $('feedAllTitle').textContent=emptyBreaking?'마지막 소식':{latest:'전체 소식',breaking:'최근 12시간 속보',official:'기관 공식 발표'}[feedMode];
+  const list=$('feedList');
+  list.replaceChildren();
+  let lastDate;
+  for (const article of emptyBreaking?inRegion.slice(0,1):byMode) {
+    const date=displayDate(article.time);
+    if (date!==lastDate) list.append(element('h3','feedDate',date));
+    list.append(makeFeedStory(article));
+    lastDate=date;
+  }
+  const status=[];
+  if (feedData?.checkedAt) status.push((feedData.stale?'저장된 소식 · ':'최근 확인 ')+displayDate(feedData.checkedAt)+' '+timeFmt.format(feedData.checkedAt));
+  if (!feedData?.stale && feedData?.connected<feedData?.total) status.push('일부 출처 응답 지연');
+  if (emptyBreaking) status.push(feedData?.stale?'최근 12시간 속보를 확인하는 중이에요.':'최근 12시간 새 소식이 없어요.');
+  else if (!byMode.length) status.push(feedBusy?'뉴스를 확인하고 있어요.':articles.length?'이 조건에 맞는 소식이 없어요.':'뉴스를 불러오지 못했어요. 잠시 뒤 다시 확인해요.');
+  $('feedStatus').textContent=status.join(' · ');
+}
+
+async function loadMarketFeed() {
+  if (feedBusy || Date.now()-feedRefresh<150000) return;
+  feedBusy=true;
+  feedRefresh=Date.now();
+  renderMarketFeed();
+  try {
+    const response=await fetch('/api/market-news',{signal:AbortSignal.timeout(12000)});
+    if (!response.ok) throw Error('Missing feed');
+    const next=await response.json();
+    if (Array.isArray(next.articles) && (next.articles.length||!feedData)) {
+      if (!next.stale && next.connected<next.total && feedData?.articles) {
+        const links=new Map(feedData.articles.map(article=>[article.url,article]));
+        for (const article of next.articles) links.set(article.url,article);
+        next.articles=[...links.values()].sort((a,b)=>b.time-a.time).slice(0,60);
+      }
+      feedData=next;
+    }
+  } catch {
+    if (feedData) feedData={...feedData,stale:true};
+  } finally {
+    feedBusy=false;
+    renderMarketFeed();
+  }
+}
+
+function buildFeedMarkets() {
+  for (const [key,name,href] of [['kospi','코스피','#korea'],['nasdaq','나스닥 100','#overseas'],['btc','비트코인','#crypto'],['fx','원·달러 환율',null]]) {
+    const tile=element(href?'a':'div','newsMarketTile feedHeadline');
+    if (href) tile.href=href;
+    const value=element('div','homeIndexValue','—');
+    const meta=element('p','feedMeta');
+    const canvas=element('canvas','miniIndex');
+    canvas.setAttribute('aria-hidden','true');
+    canvas.hidden=key==='fx'||key==='btc';
+    tile.append(element('h3','',name),value,canvas,meta);
+    $('feedMarkets').append(tile);
+    feedMarketViews.set(key,{value,meta,canvas});
+  }
+  new ResizeObserver(renderFeedMarkets).observe($('feedMarkets'));
+}
+
+function renderFeedMarkets() {
+  if ($('marketNewsView').hidden) return;
+  for (const [key,{value,meta,canvas}] of feedMarketViews) {
+    if (key==='fx') {
+      value.textContent=valid(fx?.rate)?decimal.format(fx.rate)+'원':'—';
+      meta.textContent=fx?.date||'환율 확인 중';
+    } else if (key==='btc') {
+      value.textContent=formatCrypto(feedBitcoin?.price);
+      meta.textContent=feedBitcoin?'24시간 '+signed(percent(feedBitcoin.price,feedBitcoin.open)):'시세 확인 중';
+    } else {
+      const index=homeIndexState[key],series=index?.series||[];
+      const last=series.at(-1);
+      value.textContent=last?decimal.format(last[1]):'—';
+      meta.textContent=last?last[0].slice(4,6)+'/'+last[0].slice(6,8)+' · '+signed(percent(last[1],series.at(-2)?.[1]))+(index.stale?' · 저장값':''):'시세 확인 중';
+      smallChart(canvas,series.map(row=>row[1]));
+    }
+  }
+}
+
+async function loadFeedBitcoin() {
+  if ($('marketNewsView').hidden || feedBitcoin && Date.now()-feedBitcoin.time<120000) return;
+  try {
+    const quote=await json(cryptoApi+'BTC-USD/stats');
+    if (valid(Number(quote.last))) feedBitcoin={price:Number(quote.last),open:Number(quote.open),time:Date.now()};
+    renderFeedMarkets();
+  } catch {}
+}
+
+bindGroup('feedModes','mode',mode=>{feedMode=mode;renderMarketFeed();});
+bindGroup('feedRegions','region',region=>{feedRegion=region;renderMarketFeed();});
+setInterval(()=>{
+  if (!document.hidden && (!$('marketNewsView').hidden||!$('homeHub').hidden)) {
+    loadMarketFeed();
+    loadFeedBitcoin();
+  }
+},180000);
+
 function applyMarket() {
   const [route,requested] = location.hash.slice(1).split('/');
   let linkedSymbol = '';
@@ -1701,7 +1907,8 @@ function applyMarket() {
     else link.removeAttribute('aria-current');
   });
   const weekend = route === 'overnight';
-  const newsroom = route === 'weekly' || route === 'magazine';
+  const newsroom = ['weekly','magazine','news'].includes(route);
+  $('marketNewsView').hidden = route !== 'news';
   const home = !route || route === 'top';
   $('homeHub').hidden = !home;
   $('briefHome').hidden = !home;
@@ -1710,7 +1917,7 @@ function applyMarket() {
   $('marketIntro').hidden = weekend || newsroom || home;
   $('marketDesk').hidden = weekend || newsroom || home;
   $('weekendView').hidden = !weekend;
-  document.title = '나인스톡 · '+(route === 'weekly' ? '위클리뉴스' : route === 'magazine' ? '매거진' : '시장 일정과 주식 차트');
+  document.title = '나인스톡 · '+(route === 'weekly' ? '위클리뉴스' : route === 'magazine' ? '매거진' : route === 'news' ? '시장 뉴스' : '시장 일정과 주식 차트');
   window.scrollTo(0,0);
   if (route === 'weekly') {
     const weekday = new Date(calendarDay(Date.now())+9*3600000).getUTCDay();
@@ -1718,7 +1925,9 @@ function applyMarket() {
     $('newsTabs').querySelectorAll('[data-period]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.period===newsPeriod)));
   }
   if (home || route === 'weekly') loadNews();
-  if (home) {renderHomeWatch(); loadHomeDashboard();}
+  if (home) renderHomeWatch();
+  if (home || route === 'news') {renderMarketFeed(); loadMarketFeed(); renderHomeIndices(); loadHomeDashboard();}
+  if (route === 'news') loadFeedBitcoin();
   if (weekend || newsroom || home) {
     clearInterval(activeTradeTimer);
     activeTradeSocket?.close();
@@ -1739,6 +1948,7 @@ function applyMarket() {
 }
 
 buildDashboard();
+buildFeedMarkets();
 window.addEventListener('hashchange',applyMarket);
 applyMarket();
 renderCatalog();
