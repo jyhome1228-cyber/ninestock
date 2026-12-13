@@ -6,80 +6,98 @@
 <meta name="description" content="국내외 주식 차트와 기술적 지표, 장외 참고가를 확인하세요.">
 <title>마켓뷰 · 주식 차트</title>
 <style>
-:root{color-scheme:dark;--bg:#101319;--panel:#161b23;--line:#2b323e;--text:#edf0f5;--muted:#aab5c6;--mint:#7ce2c4;--up:#fa8b92;--down:#91b9ff}
+:root{color-scheme:light;--bg:#f5f7f5;--panel:#fff;--text:#182321;--muted:#586864;--line:#e3eae6;--accent:#146454;--accent-soft:#e7f3ee;--up:#b53541;--down:#295ab5}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.025em}
-button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
-header{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:1}
-.wrap{width:min(1440px,100% - 72px);margin:auto}.mast{display:flex;align-items:center;justify-content:space-between;min-height:64px;gap:16px}.brand{font-weight:850;letter-spacing:.03em;font-size:17px}.brand em{font-style:normal;color:var(--mint)}
-main{padding-block:34px 48px}.intro,.chartTop,.toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px}.intro{margin-bottom:20px}
-h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:17px}
-.small{font-size:13px;color:var(--muted)}.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}.status::before{content:"";width:7px;height:7px;border-radius:50%;background:#e4ad74}.status.live::before{background:var(--mint)}
-.layout{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(345px,1fr);gap:18px;align-items:start}.panel{border:1px solid var(--line);background:var(--panel);border-radius:14px;min-width:0}.chartPanel{padding:24px}.chartTop{align-items:flex-start}.chartTop h2{font-size:19px}.price{font-size:36px;font-weight:750;letter-spacing:-.04em;line-height:1.22;margin-top:6px;font-variant-numeric:tabular-nums}
-.badge{padding:3px 8px;background:#20352f;color:var(--mint);border-radius:5px;font-size:13px;white-space:nowrap}.metric{margin-top:7px;font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
-.chartControls{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:23px 0 9px}.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{background:none;border:1px solid transparent;border-radius:7px;padding:5px 9px;font-size:13px;color:var(--muted);white-space:nowrap}.seg button[aria-pressed=true]{background:#252e3b;border-color:#354151;color:var(--text)}
-canvas{width:100%;height:295px;display:block} .details{border-top:1px solid var(--line);padding-top:12px;margin-top:7px;display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap}
-.listPanel{padding:18px 0 4px}.toolbar{padding:0 16px}.filters{padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}input{min-width:0;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:7px 10px;font-size:14px}input::placeholder{color:var(--muted)}.labels,.row{display:grid;grid-template-columns:minmax(94px,1fr) minmax(103px,1.25fr) 80px 34px;align-items:center;gap:8px;padding:0 14px}.labels{border-block:1px solid var(--line);min-height:35px}.row{min-height:58px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.row.active{background:#202938}.row:hover{background:#252e3b}.row button{background:none;border:0;padding:4px 0}.select{text-align:left;overflow:hidden;font-size:14px;font-weight:700}.select span{display:block;font-weight:400;line-height:1.15}.num{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}.star{color:var(--muted);border-radius:6px;font-size:20px}.star[aria-pressed=true]{color:var(--mint)}.empty{padding:24px 16px}.foot{margin-top:14px}.foot a{color:inherit;text-underline-offset:3px}
-@media(max-width:920px){.layout{grid-template-columns:1fr}.wrap{width:calc(100% - 36px)}}@media(max-width:520px){.wrap{width:calc(100% - 24px)}.chartPanel{padding:15px}main{padding-top:22px}.intro{align-items:flex-start}.intro .small{display:none}canvas{height:230px}.chartControls{flex-wrap:wrap}.price{font-size:29px}.labels,.row{padding-inline:11px;gap:4px}.row .num{font-size:13px}}
-.workbench{margin-bottom:28px;overflow:hidden}
-.workbenchBar{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.symbolForm{display:flex;gap:8px;align-items:center;flex:1;min-width:min(100%,320px);max-width:480px}
-.symbolForm input{flex:1}.symbolForm button{flex:none}.symbolForm button,.quick button{border:1px solid #354151;background:#222b36;border-radius:7px;padding:6px 9px;font-size:13px}
-.quick{display:flex;gap:6px;flex-wrap:wrap}.workspaceChart{height:clamp(460px,68vh,780px);width:100%}.tradingview-widget-container{width:100%;height:100%}
-.tradingview-widget-container__widget{height:calc(100% - 25px);width:100%}.tradingview-widget-copyright{height:25px;text-align:right;padding:3px 12px;font-size:12px;color:var(--muted)}.tradingview-widget-copyright a{color:var(--muted)}
-.referenceHeading{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:12px}.formFeedback{padding:0 16px 7px;color:var(--muted);font-size:13px}.formFeedback:empty{display:none}
-@media(max-width:520px){.workspaceChart{height:510px}.workbenchBar{padding:12px}.referenceHeading .small{display:block}}
-.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(294px,340px);gap:16px;align-items:start}
-.workbench{min-width:0;margin-bottom:0}.workspaceChart{height:clamp(480px,66vh,735px)}
-.catalog{padding:14px;min-width:0}.catalogHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px}
-.catalogTools{display:grid;gap:8px}.catalogTools select{min-width:0;width:100%;font:inherit;font-size:14px;color:var(--text);border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:7px 10px}
-.catalogList{display:grid;max-height:calc(66vh - 175px);min-height:230px;overflow:auto;margin-top:9px;align-content:start;scrollbar-width:thin}
-.security{width:100%;text-align:left;display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:43px;border:0;border-bottom:1px solid var(--line);border-radius:4px;background:none;padding:5px 6px}
-.security:hover,.security[aria-pressed=true]{background:#263141}.securityMain{min-width:0}.securityName{display:block;font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.securityMeta{display:block;font-size:12px;color:var(--muted)}
-.securityCode{flex:none;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
-.catalogFoot{display:flex;gap:6px 10px;justify-content:space-between;align-items:center;margin-top:9px}.catalogFoot button{background:#222b36;border:1px solid #354151;border-radius:7px;padding:4px 8px;font-size:13px}.catalogFoot button:disabled{opacity:.45;cursor:default}
-.catalogSources{margin-top:7px;font-size:12px;color:var(--muted)}.catalogSources a{color:inherit}.referenceHeading{margin-top:25px}
-@media(max-width:1060px){.desk{grid-template-columns:minmax(0,1fr) minmax(246px,285px);gap:12px}}
-@media(max-width:760px){.desk{grid-template-columns:1fr}.catalog{grid-row:1}.catalogList{min-height:104px;max-height:160px}.workspaceChart{height:490px}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.03em}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+a{color:inherit;text-underline-offset:3px}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.wrap{width:min(1280px,100% - 64px);margin:auto}
+.mast,.intro,.chartTop,.toolbar,.catalogHead,.catalogFoot,.chartControls,.referenceHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mast{min-height:62px}.brand{font-weight:850;letter-spacing:.015em}.brand em{color:var(--accent);font-style:normal}
+.mast a{font-size:14px;color:var(--accent);font-weight:700;text-decoration:none}
+main{padding-block:28px 48px}
+h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height:1.4}
+.intro{margin-bottom:14px}
+.small{font-size:13px;color:var(--muted)}
+.desk,.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(278px,325px);gap:16px;align-items:start}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:18px;min-width:0}
+.workbench{overflow:hidden;scroll-margin-top:12px}
+.workbenchBar{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:20px 22px 13px}
+.stockTitle{min-width:0}.stockTitle h2{overflow-wrap:anywhere}.stockTitle .small{margin-top:2px}
+.seg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.seg button,.catalogFoot button{border:1px solid transparent;background:none;border-radius:8px;padding:6px 9px;font-size:14px;white-space:nowrap;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:750}
+.chartModes{flex-shrink:0;border:1px solid var(--line);border-radius:10px;padding:3px;gap:0}
+.workspaceChart{height:clamp(370px,56vh,630px);width:100%}
+.tradingview-widget-container{width:100%;height:100%}.tradingview-widget-container__widget{height:calc(100% - 28px);width:100%}
+.tradingview-widget-copyright{height:28px;padding:4px 14px;text-align:right;color:var(--muted);font-size:12px}
+.catalog{padding:15px}.catalogHead{margin-bottom:11px}
+.catalogTools{display:grid;gap:8px}
+input,select{color:var(--text);background:#f5f8f6;border:1px solid var(--line);border-radius:9px;width:100%;min-width:0;padding:9px 10px;font-size:14px}
+input::placeholder{color:var(--muted)}
+.catalogFilters{display:flex;align-items:center;gap:5px;justify-content:space-between}
+.catalogFilters select{width:auto;max-width:47%;padding:6px 4px;font-size:13px}
+.catalogList{display:grid;align-content:start;max-height:clamp(232px,40vh,450px);min-height:120px;overflow:auto;scrollbar-width:thin;margin-top:7px}
+.security{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;padding:7px;border:0;border-bottom:1px solid var(--line);background:none;border-radius:6px;min-height:45px}
+.security:hover,.row:hover{background:#f3f7f4}.security[aria-pressed=true],.row.active{background:var(--accent-soft)}
+.securityMain{min-width:0}.securityName,.securityMeta{display:block}.securityName{font-weight:650;font-size:14px;line-height:1.22;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.securityMeta{font-size:12px;color:var(--muted)}.securityCode{flex:none;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.catalogFoot{margin-top:7px}.catalogFoot button{padding:3px 7px;color:var(--accent)}
+.catalogFoot button:disabled{opacity:.42}.catalogSources{font-size:12px;color:var(--muted);margin-top:5px}
+.referenceHeading{margin:28px 0 12px;scroll-margin-top:12px}.referenceHelp{font-size:13px;color:var(--muted);margin-top:3px}
+.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;white-space:nowrap}.status::before{content:"";width:7px;height:7px;border-radius:50%;background:#c58d52}.status.live::before{background:var(--accent)}
+.chartPanel{padding:17px}.chartTop{align-items:flex-start}.price{font-size:29px;font-weight:780;font-variant-numeric:tabular-nums}.metric{font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
+.chartControls{margin:10px 0 4px}canvas{width:100%;height:220px;display:block}.details{display:flex;flex-wrap:wrap;gap:3px 14px;border-top:1px solid var(--line);margin-top:5px;padding-top:7px}
+.listPanel{padding:13px 0 4px}.toolbar,.filters{padding:0 12px}.filters{margin:4px 0}
+.labels,.row{display:grid;grid-template-columns:minmax(66px,1fr) minmax(79px,1.1fr) 52px 25px;gap:4px;align-items:center;padding:0 10px}
+.labels{border-block:1px solid var(--line);min-height:32px}.row{min-height:47px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.row button{background:none;border:0;padding:2px 0}.select{text-align:left;font-size:13px;font-weight:700}.select span{display:block;font-weight:400;line-height:1.2}
+.num{text-align:right;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}.star{font-size:17px;color:var(--muted)}.star[aria-pressed=true]{color:var(--accent)}
+.empty{padding:15px 6px}.foot{margin-top:12px}
+@media(max-width:850px){.wrap{width:calc(100% - 32px)}.desk,.layout{grid-template-columns:1fr}.catalog{grid-row:1}.catalogList{min-height:68px;max-height:151px}.workspaceChart{height:405px}}
+@media(max-width:480px){.wrap{width:calc(100% - 24px)}main{padding-top:19px}.workbenchBar{padding:13px 11px}.chartModes button{font-size:12px;padding:5px 6px}.workspaceChart{height:350px}.workspaceChart.detailed{height:460px}.chartControls{flex-wrap:wrap}}
 </style>
 </head>
 <body>
-<header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div></div></header>
+<header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div><a href="#overnight">장외 가격 보기</a></div></header>
 <main class="wrap">
-  <div class="intro"><h1>주식 차트</h1><p class="small">캔들 · 거래량 · 기술적 지표</p></div>
+  <div class="intro"><h1>주식 차트</h1></div>
   <div class="desk">
-  <section class="panel workbench" aria-label="주식 차트 분석">
+  <section class="panel workbench" id="stockChart" aria-label="주식 차트">
     <div class="workbenchBar">
-      <form class="symbolForm" id="symbolForm"><input id="symbolInput" aria-label="거래소와 종목 코드" placeholder="거래소:티커 (예: KRX:005930)"><button type="submit">차트 열기</button></form>
-      <div class="quick" id="quick" aria-label="주요 종목"><button data-symbol="KRX:005930">삼성전자</button><button data-symbol="KRX:000660">SK하이닉스</button><button data-symbol="NASDAQ:NVDA">엔비디아</button><button data-symbol="AMEX:SOXL">SOXL</button></div>
+      <div class="stockTitle"><h2 id="stockName">엔비디아</h2><p class="small" id="stockCode">NVDA · NASDAQ</p></div>
+      <div class="seg chartModes" id="chartModes" aria-label="차트 보기 방식">
+        <button type="button" data-mode="simple" aria-pressed="true">간단히</button><button type="button" data-mode="detail" aria-pressed="false">상세 차트</button>
+      </div>
     </div>
-    <div class="formFeedback" id="formFeedback" role="status"></div>
     <div class="workspaceChart" id="workspaceChart"></div>
   </section>
   <aside class="panel catalog" aria-labelledby="catalogTitle">
-    <div class="catalogHead"><h2 id="catalogTitle">종목 탐색</h2><span id="catalogCount" class="small" role="status">불러오는 중</span></div>
+    <div class="catalogHead"><h2 id="catalogTitle">종목 찾기</h2><span id="catalogCount" class="small" role="status">불러오는 중</span></div>
     <div class="catalogTools">
-      <input type="search" id="catalogQuery" placeholder="종목명 또는 티커" aria-label="전체 종목 이름 또는 티커 검색" autocomplete="off">
-      <div class="seg" id="catalogRegions" aria-label="종목 국가">
+      <input type="search" id="catalogQuery" placeholder="삼성전자, 애플, NVDA 검색" aria-label="전체 종목 이름 또는 티커 검색" autocomplete="off">
+      <div class="catalogFilters"><div class="seg" id="catalogRegions" aria-label="종목 국가">
         <button data-region="all" aria-pressed="true">전체</button><button data-region="kr" aria-pressed="false">한국</button><button data-region="us" aria-pressed="false">미국</button>
       </div>
-      <select id="catalogVenue" aria-label="거래소 및 시장"><option value="all">모든 시장</option></select>
+      <select id="catalogVenue" aria-label="거래소 및 시장"><option value="all">모든 시장</option></select></div>
     </div>
     <div id="catalogList" class="catalogList"></div>
     <div class="catalogFoot"><span id="catalogRange" class="small"></span><div><button id="catalogPrev" disabled>이전</button> <button id="catalogNext" disabled>다음</button></div></div>
     <div class="catalogSources"><span id="catalogDates"></span> <a href="https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage" target="_blank" rel="noopener">KRX KIND</a> · <a href="https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs" target="_blank" rel="noopener">Nasdaq Trader</a></div>
   </aside>
   </div>
-  <div class="referenceHeading"><h2>24시간 장외 참고가</h2><div class="status" id="status" role="status">시세 연결 중</div></div>
+  <div class="referenceHeading" id="overnight"><div><h2>장이 닫힌 뒤의 참고 가격</h2><p class="referenceHelp">주식과 연동되는 선물 가격이에요.</p></div><div class="status" id="status" role="status">시세 연결 중</div></div>
   <div class="layout">
     <section class="panel chartPanel" aria-label="선택 종목 차트">
-      <div class="chartTop"><div><h2 id="name">엔비디아</h2><div class="price" id="price">—</div><p class="metric" id="change">24시간 전 대비 —</p></div><span class="badge">장외 참고가</span></div>
+      <div class="chartTop"><div><h2 id="name">엔비디아</h2><div class="price" id="price">—</div><p class="metric" id="change">24시간 전 대비 —</p></div></div>
       <div class="chartControls"><div class="seg" id="periods" aria-label="차트 범위"><button data-period="24h" aria-pressed="true">24시간</button><button data-period="7d" aria-pressed="false">7일</button></div><span class="small" id="chartState" role="status">차트 불러오는 중</span></div>
       <canvas id="chart" role="img" aria-label="선택 종목의 마크가격 추이"></canvas>
       <div class="details small"><span id="contract">Binance Futures · NVDAUSDT</span><span id="updated">갱신 —</span><span id="fxNote"></span></div>
     </section>
     <section class="panel listPanel" aria-labelledby="market"><div class="toolbar"><h2 id="market">참고가 제공 종목</h2><span class="small" id="total"></span></div>
-      <div class="filters"><input id="search" type="search" autocomplete="off" placeholder="종목명 또는 티커 검색" aria-label="종목명 또는 티커 검색"><div class="seg" id="filters" aria-label="종목 필터"><button data-filter="all" aria-pressed="true">전체</button><button data-filter="kr" aria-pressed="false">한국</button><button data-filter="us" aria-pressed="false">미국</button><button data-filter="watch" aria-pressed="false">관심</button></div></div>
+      <div class="filters"><div class="seg" id="filters" aria-label="종목 필터"><button data-filter="all" aria-pressed="true">전체</button><button data-filter="kr" aria-pressed="false">한국</button><button data-filter="us" aria-pressed="false">미국</button><button data-filter="watch" aria-pressed="false">관심</button></div></div>
       <div class="labels small"><span>종목</span><span class="num">참고가</span><span class="num">24시간</span><span></span></div><div id="rows"></div>
     </section>
   </div>
@@ -250,12 +268,11 @@ function render() {
   $('contract').textContent = 'Binance Futures · ' + selected.symbol;
   $('updated').textContent = quote ? '갱신 ' + timeFmt.format(quote.time) + ' KST' : '갱신 —';
   $('fxNote').textContent = asKRW(selected) ? '환율 기준 ' + fx.date : '';
-  const term = $('search').value.trim().toLowerCase();
   let count = 0;
   for (const asset of assets) {
     const {row,select,value,change,star} = rowNodes.get(asset);
     const allowed = filter === 'all' || filter === asset.region || (filter === 'watch' && watch.has(asset.symbol));
-    row.hidden = !allowed || ![asset.name,asset.ticker,asset.symbol].some(part => part.toLowerCase().includes(term));
+    row.hidden = !allowed;
     row.style.display = row.hidden ? 'none' : '';
     if (!row.hidden) count++;
     row.classList.toggle('active', asset === selected);
@@ -271,7 +288,7 @@ function render() {
   }
   $('total').textContent = count + '개';
   $('empty').hidden = count > 0;
-  $('empty').textContent = filter === 'watch' && !term ? '별표를 눌러 관심 종목을 추가하세요.' : '조건에 맞는 종목이 없어요.';
+  $('empty').textContent = filter === 'watch' ? '별표를 눌러 관심 종목을 추가하세요.' : '조건에 맞는 종목이 없어요.';
   draw();
 }
 
@@ -299,8 +316,8 @@ function draw() {
   const x = t => pad + (t - start) / (end - start) * (right - pad);
   const y = v => bottom - (v - low) / (high - low) * (bottom - pad);
   ctx.font = '11px system-ui';
-  ctx.fillStyle = '#aab5c6';
-  ctx.strokeStyle = '#2b323e';
+  ctx.fillStyle = '#586864';
+  ctx.strokeStyle = '#e3eae6';
   for (let index = 0; index < 5; index++) {
     const val = low + (high - low) * index / 4;
     const lineY = y(val);
@@ -315,12 +332,12 @@ function draw() {
   }
   const trace = () => points.forEach((point,index) => index ? ctx.lineTo(x(point.time),y(point.value)) : ctx.moveTo(x(point.time),y(point.value)));
   const gradient = ctx.createLinearGradient(0,pad,0,bottom);
-  gradient.addColorStop(0,'rgba(124,226,196,.26)');
-  gradient.addColorStop(1,'rgba(124,226,196,0)');
+  gradient.addColorStop(0,'rgba(22,128,106,.26)');
+  gradient.addColorStop(1,'rgba(22,128,106,0)');
   ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pad,bottom); ctx.closePath();
   ctx.fillStyle = gradient; ctx.fill();
-  ctx.beginPath(); trace(); ctx.strokeStyle = '#7ce2c4'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = '#7ce2c4'; ctx.fill();
+  ctx.beginPath(); trace(); ctx.strokeStyle = '#16806a'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = '#16806a'; ctx.fill();
 }
 
 let renderTimer;
@@ -356,8 +373,10 @@ const aliases = {
   QQQ:'나스닥 100', SPY:'에스앤피 500', TSM:'티에스엠씨', PLTR:'팔란티어',
   IREN:'아이렌', COIN:'코인베이스', NFLX:'넷플릭스'
 };
+const displayAliases = {...aliases, SOXL:'SOXL', SPY:'SPY', QQQ:'QQQ', AMD:'AMD', GOOG:'알파벳', GOOGL:'알파벳'};
 const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
 const pageSize = 16;
+let chartMode = 'simple';
 const catalogItems = [];
 const catalogDates = new Map();
 const catalogFailures = new Set();
@@ -402,7 +421,7 @@ function renderCatalog() {
     main.className = 'securityMain';
     const name = document.createElement('span');
     name.className = 'securityName';
-    name.textContent = item.name;
+    name.textContent = item.region === 'us' ? displayAliases[item.ticker] || item.name : item.name;
     name.title = item.name;
     const meta = document.createElement('span');
     meta.className = 'securityMeta';
@@ -412,7 +431,7 @@ function renderCatalog() {
     ticker.textContent = item.ticker;
     main.append(name,meta);
     button.append(main,ticker);
-    button.onclick = () => showStock(item.symbol);
+    button.onclick = () => openFromCatalog(item.symbol);
     return button;
   });
   if (!rows.length) {
@@ -456,6 +475,7 @@ async function loadCatalog() {
     }
   }));
   catalogLoaded = true;
+  updateStockHeading(activeStock);
   refreshVenues();
   renderCatalog();
 }
@@ -470,15 +490,43 @@ $('catalogQuery').addEventListener('input', () => setCatalogPage(0));
 $('catalogQuery').addEventListener('keydown', event => {
   if (event.key !== 'Enter') return;
   const first = matchesCatalog()[0];
-  if (first && event.currentTarget.value.trim()) showStock(first.symbol);
+  const query = event.currentTarget.value.trim();
+  if (/^[A-Z0-9_-]{2,24}:[A-Z0-9_.!/-]{1,32}$/i.test(query)) openFromCatalog(query.toUpperCase());
+  else if (first && query) openFromCatalog(first.symbol);
 });
 $('catalogVenue').addEventListener('change', () => setCatalogPage(0));
 $('catalogPrev').onclick = () => setCatalogPage(catalogPage - 1);
 $('catalogNext').onclick = () => setCatalogPage(catalogPage + 1);
 bindGroup('catalogRegions','region',region => { catalogRegion = region; refreshVenues(); setCatalogPage(0); });
 
+function updateStockHeading(symbol) {
+  const [exchange,ticker] = symbol.split(':');
+  const item = catalogItems.find(entry => entry.symbol === symbol);
+  $('stockName').textContent = (item?.region !== 'kr' && displayAliases[ticker]) || item?.name || ticker;
+  $('stockCode').textContent = ticker + ' · ' + (item?.venue || exchange);
+}
+
+function openFromCatalog(symbol) {
+  showStock(symbol);
+  if (matchMedia('(max-width:850px)').matches) {
+    $('stockChart').scrollIntoView({block:'start',behavior:'instant'});
+  }
+}
+
 function showStock(symbol) {
+  const changed = activeStock !== symbol;
   activeStock = symbol;
+  const detailed = chartMode === 'detail';
+  updateStockHeading(symbol);
+  $('workspaceChart').classList.toggle('detailed',detailed);
+  if (changed) {
+    const ticker = symbol.split(':')[1];
+    const referenceAsset = assets.find(asset => asset.ticker === ticker);
+    if (referenceAsset && selected !== referenceAsset) {
+      selected = referenceAsset;
+      loadChart();
+    }
+  }
   for (const button of $('catalogList').querySelectorAll('[data-symbol]')) {
     button.setAttribute('aria-pressed',String(button.dataset.symbol === symbol));
   }
@@ -500,33 +548,21 @@ function showStock(symbol) {
   script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
   script.textContent = JSON.stringify({
     autosize:true, symbol, interval:'D', timezone:'Asia/Seoul',
-    theme:'dark', backgroundColor:'#161b23', style:'1', locale:'kr',
-    allow_symbol_change:true, hide_side_toolbar:false, withdateranges:true,
+    theme:'light', backgroundColor:'#ffffff', gridColor:'#edf1ee', style:detailed ? '1' : '2', locale:'kr',
+    hide_top_toolbar:!detailed, hide_side_toolbar:!detailed,
+    hide_volume:!detailed, hide_legend:!detailed, hide_bottom_toolbar:!detailed,
+    allow_symbol_change:false, withdateranges:detailed,
     support_host:'https://www.tradingview.com'
   });
   script.onerror = () => {
     view.textContent = '차트를 불러오지 못했습니다. 아래 TradingView 링크에서 확인할 수 있습니다.';
     link.href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(symbol);
   };
-  $('symbolInput').value = symbol;
-  $('formFeedback').textContent = '';
   container.append(view,credit,script);
   $('workspaceChart').replaceChildren(container);
 }
 
-$('symbolForm').addEventListener('submit', event => {
-  event.preventDefault();
-  const symbol = $('symbolInput').value.trim().toUpperCase();
-  if (!/^[A-Z0-9_-]{2,24}:[A-Z0-9_.!/-]{1,32}$/.test(symbol)) {
-    $('formFeedback').textContent = '거래소:티커 형식으로 입력하세요. 종목명은 차트 왼쪽 상단의 종목 검색에서 찾을 수 있습니다.';
-    return;
-  }
-  showStock(symbol);
-});
-$('quick').addEventListener('click', event => {
-  const button = event.target.closest('button[data-symbol]');
-  if (button) showStock(button.dataset.symbol);
-});
+bindGroup('chartModes','mode',mode => { chartMode = mode; showStock(activeStock); });
 showStock('NASDAQ:NVDA');
 renderCatalog();
 loadCatalog();
@@ -534,7 +570,6 @@ loadCatalog();
 buildRows();
 bindGroup('filters','filter',value => { filter = value; render(); });
 bindGroup('periods','period',value => { period = value; loadChart(); });
-$('search').addEventListener('input', render);
 new ResizeObserver(draw).observe($('chart'));
 render();
 connect();
