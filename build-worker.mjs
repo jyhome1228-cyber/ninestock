@@ -49,6 +49,60 @@ async function alternateDays(symbol) {
   return candles(rows,'day');
 }
 
+async function foreignChart(url) {
+  const symbol = url.searchParams.get('symbol') || '';
+  const venue = url.searchParams.get('venue') || '';
+  const range = url.searchParams.get('range') || '';
+  if (!/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol)
+      || !['NASDAQ','NYSE','AMEX','BATS','IEX','NYSEARCA','CBOE'].includes(venue)
+      || !['1D','5D','1M','3M','12M'].includes(range)) {
+    return Response.json({error:'Invalid chart parameters'},{status:400});
+  }
+  const period = range === '1D' ? 'day' : range === '12M' ? 'year' : 'dayCandle';
+  const primaryCode = (venue === 'NASDAQ' ? symbol+'.O' : venue === 'NYSE' ? symbol : symbol+'.K');
+  const marketParts = new Intl.DateTimeFormat('en-CA',{
+    timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',
+    hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  });
+  const offsetFmt = new Intl.DateTimeFormat('en',{timeZone:'America/New_York',timeZoneName:'shortOffset'});
+  const seoulStamp = input => {
+    const date = input.slice(0,4)+'-'+input.slice(4,6)+'-'+input.slice(6,8);
+    const base = Date.parse(date+'T'+input.slice(8,10)+':'+input.slice(10,12)+':00Z');
+    const zone = offsetFmt.formatToParts(base).find(part => part.type === 'timeZoneName')?.value;
+    const offset = Number(zone?.replace('GMT','')) || -5;
+    return marketParts.formatToParts(base-offset*3600000).filter(part => part.type !== 'literal').map(part => part.value).join('');
+  };
+  async function read(code,type) {
+    const upstream = new URL('https://api.stock.naver.com/chart/foreign/item/' + encodeURIComponent(code));
+    upstream.searchParams.set('periodType',type);
+    const response = await fetch(upstream,{signal:AbortSignal.timeout(6500),cf:{cacheEverything:true,cacheTtl:45}});
+    if (!response.ok) throw new Error('Foreign chart source unavailable');
+    const data = await response.json();
+    if (!data.priceInfos?.length) throw new Error('Missing foreign chart');
+    return data;
+  }
+  try {
+    let data;
+    try { data = await read(primaryCode,period); }
+    catch { data = await read(primaryCode === symbol ? symbol+'.N' : symbol,period); }
+    const rows = data.priceInfos.map(info => {
+      const price = Number(info.currentPrice ?? info.closePrice);
+      const time = info.localDateTime ? seoulStamp(info.localDateTime) : info.localDate;
+      return [time,Number(info.openPrice)||price,Number(info.highPrice)||price,Number(info.lowPrice)||price,price,Number(info.accumulatedTradingVolume)||0];
+    }).filter(row => /^\d{8}(\d{4})?$/.test(row[0]) && row[4] > 0);
+    if (rows.length < 2) throw new Error('Missing prices');
+    const latest = rows.at(-1);
+    const previous = rows.at(-2);
+    const summary = period === 'day'
+      ? {price:latest[4],prev:Number(data.lastClosePrice),high:Math.max(...rows.map(row=>row[4])),low:Math.min(...rows.map(row=>row[4])),stamp:latest[0]}
+      : period === 'dayCandle'
+        ? {price:latest[4],prev:previous[4],high:latest[2],low:latest[3],stamp:latest[0]} : null;
+    return Response.json({rows,summary},{headers:{'Cache-Control':'public, max-age=35, s-maxage=45'}});
+  } catch {
+    return Response.json({error:'Foreign chart unavailable'},{status:502});
+  }
+}
+
 async function handler(request,env,ctx) {
   const url = new URL(request.url);
   if (request.method !== 'GET') return new Response(null,{status:405,headers:{Allow:'GET'}});
@@ -60,6 +114,7 @@ async function handler(request,env,ctx) {
       headers:{'Content-Type':'application/gzip','Cache-Control':'public, max-age=3600'}
     });
   }
+  if (url.pathname === '/api/us-chart') return foreignChart(url);
   if (url.pathname !== '/api/krx-chart') return new Response('Not found',{status:404});
 
   const symbol = url.searchParams.get('symbol');
@@ -95,6 +150,6 @@ writeFileSync(join(outputDir,'index.js'), [
   'const html=' + JSON.stringify(html) + ';',
   'const compressed=' + JSON.stringify(compressed) + ';',
   'const backup=' + JSON.stringify(backup) + ';',
-  candles.toString(), primaryRows.toString(), alternateDays.toString(),
+  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(),
   'export default {fetch:' + handler.toString() + '};'
 ].join('\n'));

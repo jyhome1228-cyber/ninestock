@@ -61,7 +61,7 @@ input,select{color:var(--text);background:#f5f8f6;border:1px solid var(--line);b
 input::placeholder{color:var(--muted)}
 .catalogFilters{display:flex;align-items:center;gap:5px;justify-content:space-between}
 .catalogFilters select{width:auto;max-width:47%;padding:6px 4px;font-size:13px}
-.catalogList{display:grid;align-content:start;max-height:clamp(232px,40vh,450px);min-height:120px;overflow:auto;scrollbar-width:thin;margin-top:7px}
+.catalogList{display:grid;grid-template-columns:minmax(0,1fr);overflow-x:hidden;align-content:start;max-height:clamp(232px,40vh,450px);min-height:120px;overflow:auto;scrollbar-width:thin;margin-top:7px}
 .security{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;padding:7px;border:0;border-bottom:1px solid var(--line);background:none;border-radius:6px;min-height:45px}
 .security:hover,.row:hover{background:#f3f7f4}.security[aria-pressed=true],.row.active{background:var(--accent-soft)}
 .securityMain{min-width:0}.securityName,.securityMeta{display:block}.securityName{font-weight:650;font-size:14px;line-height:1.22;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -119,11 +119,17 @@ input::placeholder{color:var(--muted)}
       </div>
       <span class="chartTime" id="chartTime">한국시간 · 날짜 기준</span>
     </div>
+    <div class="chartOptions" id="chartGranularityRow">
+      <div class="seg" id="chartGranularity" aria-label="봉 단위">
+        <button type="button" data-unit="1s" aria-pressed="false">1초</button><button type="button" data-unit="1m" aria-pressed="false">1분</button><button type="button" data-unit="5m" aria-pressed="true">5분</button>
+      </div>
+      <span class="small" id="chartGranularityNote"></span>
+    </div>
     <div class="workspaceChart" id="workspaceChart"></div>
     <div class="quoteMeta" id="cryptoMeta" hidden>
-      <div><span>전날 마감</span><strong id="cryptoClose">—</strong></div>
-      <div><span>24시간 최고</span><strong id="cryptoHigh">—</strong></div>
-      <div><span>24시간 최저</span><strong id="cryptoLow">—</strong></div>
+      <div><span id="closeLabel">전날 마감</span><strong id="cryptoClose">—</strong></div>
+      <div><span id="highLabel">24시간 최고</span><strong id="cryptoHigh">—</strong></div>
+      <div><span id="lowLabel">24시간 최저</span><strong id="cryptoLow">—</strong></div>
     </div>
   </section>
   <aside class="panel catalog" id="catalogPanel" aria-labelledby="catalogTitle">
@@ -222,6 +228,7 @@ async function refreshFX() {
   render();
   renderCryptoQuotes();
   updateKoreanCurrency?.();
+  if (activeStock) renderMainQuote();
 }
 
 function connect() {
@@ -442,7 +449,7 @@ const cryptoNames = {BTCUSD:'비트코인',ETHUSD:'이더리움',SOLUSD:'솔라�
 const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
 const pageSize = 16;
 let updateKoreanCurrency, koreanChartObserver;
-let chartMode = 'simple', stockRange = '3M', stockStyle = 'line';
+let chartMode = 'simple', stockRange = '1D', stockStyle = 'line';
 const chartIntervals = {'1D':'5','5D':'30','1M':'D','3M':'D','12M':'D'};
 const chartStyles = {line:'2',area:'3',candle:'1'};
 const catalogItems = [];
@@ -464,8 +471,6 @@ function formatCrypto(price) {
 
 function renderCryptoQuotes() {
   const item = cryptoItems.find(asset => asset.symbol === activeStock);
-  $('cryptoSummary').hidden = !item;
-  $('cryptoMeta').hidden = !item;
   if (!item) return;
   const boundary = koreanMidnight(Date.now());
   const previousPrice = asset => {
@@ -698,6 +703,11 @@ function updateStockHeading(symbol) {
 }
 
 function openFromCatalog(symbol) {
+  if (activeStock !== symbol) {
+    stockRange = '1D';
+    chartGranularity = '5m';
+    for (const button of $('stockRanges').querySelectorAll('[data-range]')) button.setAttribute('aria-pressed',String(button.dataset.range === stockRange));
+  }
   showStock(symbol);
   if (matchMedia('(max-width:850px)').matches) {
     $('stockChart').scrollIntoView({block:'start',behavior:'instant'});
@@ -724,9 +734,13 @@ function storeKoreanHistory(key,result) {
 
 function showKoreanHistory(view,result,frame,range) {
   if (!view.isConnected || !result?.rows?.length) return false;
-  const rows = frame === 'minute' ? aggregateMinutes(result.rows) : result.rows.slice(-krxLimits[range]);
+  const recent = result.rows.at(-1);
+  const old = result.rows.at(-2);
+  if (frame === 'day') equitySummaries.set(activeStock,{price:recent[4],prev:old?.[4],high:recent[2],low:recent[3],stamp:recent[0]});
+  renderMainQuote();
+  const rows = frame === 'minute' ? aggregateMinutes(result.rows,chartGranularity === '1m' ? 1 : 5) : result.rows.slice(-krxLimits[range]);
   if (rows.length < 2) return false;
-  paintKoreanStock(view,rows,frame,Boolean(result.stale));
+  paintMarketSeries(view,rows,frame,Boolean(result.stale));
   return true;
 }
 
@@ -750,6 +764,14 @@ async function drawKoreanStock(symbol,view) {
   };
   koreanSeries.set(key,pending);
   try {
+    if (frame === 'minute') {
+      json('/api/krx-chart?'+new URLSearchParams({symbol:ticker,frame:'day'})).then(payload => {
+        if (!view.isConnected) return;
+        const recent=payload.rows.at(-1), old=payload.rows.at(-2);
+        equitySummaries.set(symbol,{price:recent[4],prev:old?.[4],high:recent[2],low:recent[3],stamp:recent[0]});
+        renderEquitySummary(symbol);
+      }).catch(()=>{});
+    }
     const result = await pending.data;
     if (result.stale && koreanSeries.get(key) === pending) koreanSeries.delete(key);
     const display = result.stale && stored?.rows?.at(-1)?.[0] > result.rows?.at(-1)?.[0]
@@ -776,11 +798,11 @@ async function drawKoreanStock(symbol,view) {
   view.replaceChildren(message);
 }
 
-function aggregateMinutes(rows) {
+function aggregateMinutes(rows,size=5) {
   const buckets = new Map();
   for (const [stamp,,,,price] of rows) {
     const minute = Number(stamp.slice(-2));
-    const key = stamp.slice(0,-2) + String(Math.floor(minute / 5) * 5).padStart(2,'0');
+    const key = stamp.slice(0,-2) + String(Math.floor(minute / size) * size).padStart(2,'0');
     const bucket = buckets.get(key);
     if (!bucket) buckets.set(key,[key,price,price,price,price,0]);
     else {
@@ -792,28 +814,28 @@ function aggregateMinutes(rows) {
   return [...buckets.values()];
 }
 
-function paintKoreanStock(view,rows,frame,stale) {
+function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
   const type = stockStyle;
-  const withVolume = chartMode === 'detail' && frame === 'day';
+  const withVolume = chartMode === 'detail' && rows.some(row => row[5]>0) && (frame === 'day' || denomination === 'USD' && activeStock.startsWith('COINBASE:'));
   const canvas = document.createElement('canvas');
   canvas.className = 'kr-chart';
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label','국내 주식 가격 차트. 좌우 방향키로 시각별 가격을 확인할 수 있어요.');
+  canvas.setAttribute('aria-label','가격 차트. 좌우 방향키로 시각별 가격을 확인할 수 있어요.');
   const tip = document.createElement('p');
   tip.className = 'kr-chart-tooltip small';
   view.replaceChildren(tip,canvas);
   const ctx = canvas.getContext('2d');
-  const asCurrency = value => currency === 'KRW' ? value : valid(fx?.rate) ? value / fx.rate : NaN;
+  const asCurrency = value => denomination === 'USD' ? displayPrice(value) : currency === 'KRW' ? value : valid(fx?.rate) ? value / fx.rate : NaN;
   const label = value => !Number.isFinite(value) ? '—' : currency === 'KRW' ? whole.format(value) + '원' : '$' + decimal.format(value);
   const chartDate = stamp => Number(stamp.slice(4,6)) + '/' + Number(stamp.slice(6,8));
-  const chartTime = stamp => stamp.slice(8,10) + ':' + stamp.slice(10,12);
-  let cursor = rows.length - 1, pointStart = 12, pointWidth = 1;
-  const rangeLow = Math.min(...rows.map(row => type === 'candle' ? row[3] : row[4]));
-  const rangeHigh = Math.max(...rows.map(row => type === 'candle' ? row[2] : row[4]));
-  const margin = Math.max((rangeHigh - rangeLow) * .07, rangeHigh * .001);
-  const low = rangeLow - margin, high = rangeHigh + margin;
-  const maxVolume = Math.max(...rows.map(row => row[5]),1);
+  const chartTime = stamp => stamp.slice(8,10) + ':' + stamp.slice(10,12) + (frame === 'second' ? ':'+stamp.slice(12,14) : '');
+  let cursor = rows.length - 1, pointStart = 12, pointWidth = 1, pointsX = [];
   function redraw() {
+    const rangeLow = Math.min(...rows.map(row => type === 'candle' ? row[3] : row[4]));
+    const rangeHigh = Math.max(...rows.map(row => type === 'candle' ? row[2] : row[4]));
+    const margin = Math.max((rangeHigh - rangeLow) * .07, rangeHigh * .001);
+    const low = rangeLow - margin, high = rangeHigh + margin;
+    const maxVolume = Math.max(...rows.map(row => row[5]),1);
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ratio = window.devicePixelRatio || 1;
@@ -825,7 +847,14 @@ function paintKoreanStock(view,rows,frame,stale) {
     const top = 12, bottom = height - (withVolume ? 76 : 32);
     pointStart = 12;
     pointWidth = Math.max(1,right - pointStart);
-    const x = index => pointStart + index / (rows.length - 1) * pointWidth;
+    const spacing = rows.map(row => {
+      const stamp = row[0];
+      if (frame === 'day') return 0;
+      return Date.UTC(Number(stamp.slice(0,4)),Number(stamp.slice(4,6))-1,Number(stamp.slice(6,8)),Number(stamp.slice(8,10)),Number(stamp.slice(10,12)),Number(stamp.slice(12,14)));
+    });
+    const span = spacing.at(-1)-spacing[0];
+    const x = index => pointStart + (span > 0 ? (spacing[index]-spacing[0])/span : index/(rows.length-1))*pointWidth;
+    pointsX = rows.map((row,index) => x(index));
     const y = price => bottom - (price - low) / (high - low) * (bottom - top);
     ctx.font = '12px system-ui';
     ctx.strokeStyle = '#e3eae6';
@@ -839,7 +868,7 @@ function paintKoreanStock(view,rows,frame,stale) {
     const ticks = width < 470 ? 3 : 5;
     for (let i = 0; i < ticks; i++) {
       const index = Math.round(i * (rows.length - 1) / (ticks - 1));
-      const time = frame === 'minute' ? chartTime(rows[index][0]) : chartDate(rows[index][0]);
+      const time = frame === 'day' || frame === 'multi' ? chartDate(rows[index][0]) : chartTime(rows[index][0]);
       ctx.fillText(time,Math.max(3,x(index)-14),height-8);
     }
     const bar = Math.min(12,Math.max(1,pointWidth / rows.length * .68));
@@ -875,15 +904,22 @@ function paintKoreanStock(view,rows,frame,stale) {
     const [stamp,open,peak,trough,close] = rows[cursor];
     ctx.strokeStyle = '#77847f'; ctx.setLineDash([3,4]);
     ctx.beginPath(); ctx.moveTo(x(cursor),top); ctx.lineTo(x(cursor),bottom); ctx.stroke(); ctx.setLineDash([]);
-    const dateAndTime = chartDate(stamp) + (frame === 'minute' ? ' ' + chartTime(stamp) : '');
-    tip.textContent = (stale ? '저장된 시세 · ' : '') + dateAndTime + ' · ' + label(asCurrency(close))
+    const dateAndTime = chartDate(stamp) + (frame !== 'day' ? ' ' + chartTime(stamp) : '');
+    tip.textContent = (tip.dataset.disconnected ? '연결 끊김 · 마지막 체결 · ' : stale ? '저장된 시세 · ' : '') + dateAndTime + ' · ' + label(asCurrency(close))
       + (type === 'candle' ? ' · 시가 ' + label(asCurrency(open)) + ' · 고가 ' + label(asCurrency(peak)) + ' · 저가 ' + label(asCurrency(trough)) : '');
   }
   function setCursor(index) {
     cursor = Math.max(0,Math.min(rows.length-1,index));
     redraw();
   }
-  canvas.addEventListener('pointermove',event => setCursor(Math.round((event.offsetX-pointStart)/pointWidth*(rows.length-1))));
+  canvas.addEventListener('pointermove',event => {
+    if (!pointsX.length) return;
+    const x = event.offsetX;
+    let index = pointsX.findIndex(value => value >= x);
+    if (index < 0) index = pointsX.length-1;
+    else if (index > 0 && x-pointsX[index-1] < pointsX[index]-x) index--;
+    setCursor(index);
+  });
   canvas.addEventListener('keydown',event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -894,16 +930,211 @@ function paintKoreanStock(view,rows,frame,stale) {
   koreanChartObserver.observe(canvas);
   updateKoreanCurrency = redraw;
   redraw();
+  return next => { const atEnd=cursor===rows.length-1; rows=next; cursor=atEnd ? rows.length-1 : Math.min(cursor,rows.length-1); redraw(); };
+}
+
+const equitySummaries = new Map();
+const marketChartRequests = new Map();
+const seoulClock = new Intl.DateTimeFormat('en-CA',{
+  timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',
+  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+});
+let chartGranularity = '5m', activeTradeSocket = null, activeTradeTimer = 0;
+
+function dateStamp(time,seconds = false) {
+  const text = seoulClock.formatToParts(time).filter(part => part.type !== 'literal').map(part => part.value).join('');
+  return seconds ? text : text.slice(0,12);
+}
+
+function displayEquity(value,symbol) {
+  if (!valid(value)) return '—';
+  const native = stockCurrency(symbol);
+  return native === 'USD' ? formatCrypto(value)
+    : currency === 'KRW' ? whole.format(value)+'원'
+    : valid(fx?.rate) ? '$'+decimal.format(value/fx.rate) : '—';
+}
+
+function renderEquitySummary(symbol) {
+  const quote = equitySummaries.get(symbol);
+  if (activeStock !== symbol || symbol.startsWith('COINBASE:')) return;
+  const value = quote?.price;
+  const change = percent(value,quote?.prev);
+  $('cryptoPrice').textContent = displayEquity(value,symbol);
+  $('cryptoChange').textContent = change === null ? '이전 거래일 대비 —' : '이전 거래일 대비 ' + signed(change);
+  $('cryptoChange').className = 'quoteChange ' + color(change);
+  $('cryptoClose').textContent = displayEquity(quote?.prev,symbol);
+  $('cryptoHigh').textContent = displayEquity(quote?.high,symbol);
+  $('cryptoLow').textContent = displayEquity(quote?.low,symbol);
+  const stamp = quote?.stamp;
+  $('cryptoUpdated').textContent = stamp
+    ? stamp.slice(4,6)+'/'+stamp.slice(6,8)+(stamp.length > 8 ? ' '+stamp.slice(8,10)+':'+stamp.slice(10,12) : '')+' 기준 · 한국시간'
+    : '시세를 불러오는 중이에요';
+}
+
+function renderMainQuote() {
+  if (activeStock.startsWith('COINBASE:')) renderCryptoQuotes();
+  else if (activeStock) renderEquitySummary(activeStock);
+}
+
+async function fetchUsChart(symbol,range) {
+  const [venue,ticker] = symbol.split(':');
+  const key = symbol+':'+range;
+  const existing = marketChartRequests.get(key);
+  if (existing?.expires > Date.now()) return existing.data;
+  const data = json('/api/us-chart?'+new URLSearchParams({venue,symbol:ticker,range}));
+  marketChartRequests.set(key,{data,expires:Date.now()+45000});
+  try { return await data; }
+  catch (error) { if (marketChartRequests.get(key)?.data===data) marketChartRequests.delete(key); throw error; }
+}
+
+async function stockHistory(symbol,view) {
+  const range = stockRange;
+  const today = range === '1D';
+  const size = chartGranularity === '1m' ? 1 : 5;
+  view.innerHTML = '<p class="kr-chart-message" role="status">시세를 불러오는 중이에요.</p>';
+  try {
+    const payload = await fetchUsChart(symbol,range);
+    if (!view.isConnected) return;
+    if (payload.summary) equitySummaries.set(symbol,payload.summary);
+    renderEquitySummary(symbol);
+    const rows = today ? aggregateMinutes(payload.rows,size) : payload.rows.slice(-(krxLimits[range] || 252));
+    if (rows.length < 2) throw new Error('Missing chart history');
+    paintMarketSeries(view,rows,today?'minute':'day',false,'USD');
+  } catch {
+    if (view.isConnected) showMarketChartError(symbol,view);
+  }
+}
+
+function showMarketChartError(symbol,view) {
+  const message = document.createElement('div');
+  message.className = 'kr-chart-message';
+  message.textContent = '이 종목의 시세를 지금 불러올 수 없어요. ';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '다시 불러오기';
+  retry.onclick = () => showStock(symbol);
+  const link = document.createElement('a');
+  link.href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(symbol);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'TradingView에서 보기';
+  message.append(retry,' ',link);
+  view.replaceChildren(message);
+}
+
+async function cryptoHistory(symbol,view) {
+  const product = symbol.split(':')[1].replace(/USD$/,'-USD');
+  if (stockRange === '1D' && chartGranularity === '1s') {
+    liveCryptoHistory(product,symbol,view);
+    return;
+  }
+  const range = stockRange;
+  const end = Date.now();
+  const today = range === '1D';
+  const resolution = today ? (chartGranularity === '1m' ? 60 : 300) : range === '5D' ? 3600 : 86400;
+  const start = today ? koreanMidnight(end) : end - ({'5D':5,'1M':30,'3M':90,'12M':365}[range]||30)*day;
+  const size = resolution * 1000 * 260;
+  const key = product + ':' + range + ':' + resolution;
+  let cached = marketChartRequests.get(key);
+  view.innerHTML = '<p class="kr-chart-message" role="status">가상화폐 시세를 불러오는 중이에요.</p>';
+  try {
+    if (!(cached?.expires > Date.now())) {
+      const requests = [];
+      for (let begin=start;begin<end;begin+=size) {
+        const query = new URLSearchParams({granularity:String(resolution),start:new Date(begin).toISOString(),end:new Date(Math.min(end,begin+size)).toISOString()});
+        requests.push(json(cryptoApi+product+'/candles?'+query));
+      }
+      const data = Promise.all(requests).then(results => [...new Map(results.flat()
+        .filter(row => row[0]*1000 >= start-resolution*1000 && row[0]*1000 <= end)
+        .map(row => [row[0],row])).values()].sort((a,b)=>a[0]-b[0])
+        .map(row => [dateStamp(row[0]*1000),row[3],row[2],row[1],row[4],row[5]]));
+      cached = {expires:Date.now()+30000,data};
+      marketChartRequests.set(key,cached);
+    }
+    const rows = await cached.data;
+    if (!view.isConnected) return;
+    if (rows.length < 2) throw new Error('Missing crypto candles');
+    paintMarketSeries(view,rows,today?'minute':range==='5D'?'multi':'day',false,'USD');
+  } catch {
+    if (marketChartRequests.get(key) === cached) marketChartRequests.delete(key);
+    if (view.isConnected) showMarketChartError(symbol,view);
+  }
+}
+
+function liveCryptoHistory(product,symbol,view) {
+  const trades = new Map();
+  const buckets = () => {
+    const rows = new Map();
+    const cutoff = Date.now()-180000;
+    const records = [...trades.values()].filter(trade => trade.time>=cutoff).sort((a,b)=>a.time-b.time);
+    for (const {time,price,size} of records) {
+      const current = dateStamp(Math.floor(time/1000)*1000,true);
+      const row = rows.get(current);
+      if (!row) rows.set(current,[current,price,price,price,price,size]);
+      else { row[2]=Math.max(row[2],price); row[3]=Math.min(row[3],price); row[4]=price; row[5]+=size; }
+    }
+    for (const [id,trade] of trades) if (trade.time<cutoff) trades.delete(id);
+    return [...rows.values()];
+  };
+  let redrawTrades;
+  function record(trade) {
+    const time=Date.parse(trade.time),price=Number(trade.price),size=Number(trade.size)||0;
+    if (Number.isFinite(time) && valid(price)) trades.set(String(trade.trade_id),{time,price,size});
+  }
+  function redraw() {
+    if (!view.isConnected) return;
+    const rows=buckets();
+    if (rows.length>=2) {
+      if (redrawTrades) redrawTrades(rows);
+      else redrawTrades=paintMarketSeries(view,rows,'second',false,'USD');
+    }
+  }
+  view.innerHTML='<p class="kr-chart-message" role="status">초봉 체결 데이터를 불러오는 중이에요.</p>';
+  json(cryptoApi+product+'/trades?limit=100').then(data => {
+    if (view.isConnected) { data.forEach(record); redraw(); }
+  }).catch(()=>{});
+  const stream=new WebSocket('wss://ws-feed.exchange.coinbase.com');
+  activeTradeSocket=stream;
+  stream.onopen=()=>stream.send(JSON.stringify({type:'subscribe',product_ids:[product],channels:['matches']}));
+  stream.onmessage=event=>{
+    let trade;
+    try { trade=JSON.parse(event.data); } catch { return; }
+    if (trade.type==='match' || trade.type==='last_match') record(trade);
+  };
+  stream.onclose=()=>{
+    if (!view.isConnected || activeTradeSocket!==stream) return;
+    if (!redrawTrades) showMarketChartError(symbol,view);
+    else view.querySelector('.kr-chart-tooltip').dataset.disconnected='true';
+  };
+  activeTradeTimer=setInterval(redraw,1000);
 }
 
 function showStock(symbol) {
   const changed = activeStock !== symbol;
+  clearInterval(activeTradeTimer);
+  const oldStream=activeTradeSocket;
+  activeTradeSocket=null;
+  oldStream?.close();
   activeStock = symbol;
+  const crypto = symbol.startsWith('COINBASE:');
+  const equity = stockCurrency(symbol) !== null && !crypto;
+  if (!crypto && chartGranularity === '1s') chartGranularity = '5m';
+  $('chartGranularityRow').hidden = stockRange !== '1D' || (!crypto && !equity);
+  for (const button of $('chartGranularity').querySelectorAll('[data-unit]')) {
+    button.disabled = button.dataset.unit === '1s' && !crypto;
+    button.setAttribute('aria-pressed',String(button.dataset.unit === chartGranularity));
+  }
+  $('chartGranularityNote').textContent = crypto ? (chartGranularity === '1s' ? '최근 3분 체결 · 한국시간' : '한국시간') : '초봉은 가상화폐에서 제공';
+  $('cryptoSummary').hidden = !equity && !crypto;
+  $('cryptoMeta').hidden = !equity && !crypto;
+  $('closeLabel').textContent = crypto ? '전날 마감' : '이전 거래일 종가';
+  $('highLabel').textContent = crypto ? '24시간 최고' : '최근 거래일 고가';
+  $('lowLabel').textContent = crypto ? '24시간 최저' : '최근 거래일 저가';
   const detailed = chartMode === 'detail';
   updateStockHeading(symbol);
-  $('chartTime').textContent = stockRange === '1D' ? '한국시간 · 시:분'
+  $('chartTime').textContent = stockRange === '1D' ? (chartGranularity === '1s' ? '한국시간 · 시:분:초' : '한국시간 · 시:분')
     : stockRange === '5D' ? (symbol.startsWith('KRX:') ? '최근 5거래일 · 한국시간' : '한국시간 · 날짜와 시각') : '한국시간 · 월/일';
-  renderCryptoQuotes();
+  renderMainQuote();
   $('workspaceChart').classList.toggle('detailed',detailed);
   if (changed) {
     const ticker = symbol.split(':')[1];
@@ -932,11 +1163,27 @@ function showStock(symbol) {
   if (korean) {
     const ticker = symbol.split(':')[1];
     link.href = 'https://finance.naver.com/item/main.naver?code=' + encodeURIComponent(ticker);
-    link.textContent = stockRange === '1D' ? 'NAVER Pay 증권 · 5분 단위 가격 집계 · 한국시간' : '일별 시세 · NAVER Pay 증권';
+    link.textContent = stockRange === '1D' ? 'NAVER Pay 증권 · ' + (chartGranularity === '1m' ? '1분' : '5분') + ' 가격 집계 · 한국시간' : '일별 시세 · NAVER Pay 증권';
     credit.append(link);
     container.append(view,credit);
     $('workspaceChart').replaceChildren(container);
     drawKoreanStock(symbol,view);
+    return;
+  }
+  if (crypto || equity) {
+    link.href = crypto ? 'https://exchange.coinbase.com/' : 'https://stock.naver.com/';
+    link.textContent = crypto ? 'Coinbase 시세 · 한국시간' : 'NAVER Pay 증권 시세 · 한국시간';
+    credit.append(link);
+    const external = document.createElement('a');
+    external.href = 'https://www.tradingview.com/chart/?symbol='+encodeURIComponent(symbol);
+    external.target = '_blank';
+    external.rel = 'noopener';
+    external.textContent = ' · TradingView 지표';
+    if (detailed) credit.append(external);
+    container.append(view,credit);
+    $('workspaceChart').replaceChildren(container);
+    if (crypto) cryptoHistory(symbol,view);
+    else stockHistory(symbol,view);
     return;
   }
   link.textContent = '차트 및 시세 by TradingView';
@@ -967,6 +1214,7 @@ function showStock(symbol) {
 bindGroup('chartModes','mode',mode => { chartMode = mode; showStock(activeStock); });
 bindGroup('stockRanges','range',range => { stockRange = range; showStock(activeStock); });
 bindGroup('stockStyles','style',style => { stockStyle = style; showStock(activeStock); });
+bindGroup('chartGranularity','unit',unit => { chartGranularity = unit; showStock(activeStock); });
 const currencyButtons = $('currencyToggle').querySelectorAll('[data-currency]');
 for (const button of currencyButtons) button.setAttribute('aria-pressed',String(button.dataset.currency === currency));
 bindGroup('currencyToggle','currency',value => {
@@ -993,12 +1241,10 @@ function applyMarket() {
   $('marketDesk').hidden = weekend;
   $('weekendView').hidden = !weekend;
   window.scrollTo(0,0);
-  if (weekend) { draw(); return; }
-  const nextRegion = view?.region || 'all';
-  if (catalogRegion !== nextRegion && (nextRegion === 'crypto' || catalogRegion === 'crypto')) {
-    stockRange = nextRegion === 'crypto' ? '1D' : '3M';
-    for (const button of $('stockRanges').querySelectorAll('[data-range]')) button.setAttribute('aria-pressed',String(button.dataset.range === stockRange));
-  }
+  if (weekend) { clearInterval(activeTradeTimer); activeTradeSocket?.close(); activeTradeSocket=null; draw(); return; }
+  stockRange = '1D';
+  chartGranularity = '5m';
+  for (const button of $('stockRanges').querySelectorAll('[data-range]')) button.setAttribute('aria-pressed',String(button.dataset.range === stockRange));
   $('marketTitle').textContent = view?.title || '주식 차트';
   $('catalogQuery').value = '';
   $('catalogVenue').value = 'all';
