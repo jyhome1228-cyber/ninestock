@@ -103,6 +103,101 @@ async function foreignChart(url) {
   }
 }
 
+async function marketCalendar() {
+  const date = Date.now();
+  const day = 86400000;
+  const kstDay = Math.floor((date+9*3600000)/day)*day-9*3600000;
+  const lower = kstDay-7*day, upper = kstDay+22*day;
+  const year = new Date(kstDay+9*3600000).getUTCFullYear();
+  const bls = 'https://www.bls.gov/schedule/news_release/bls.ics';
+  const bea = 'https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics';
+  const bok = 'https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?menuNo=200775&year='+year;
+  const eastern = new Intl.DateTimeFormat('en',{timeZone:'America/New_York',timeZoneName:'shortOffset'});
+  const major = [
+    [/Producer Price Index/i,'미국 생산자물가지수 (PPI)','기업이 받는 판매가격이 어떻게 변했는지 확인해요.',5],
+    [/Consumer Price Index/i,'미국 소비자물가지수 (CPI)','소비자가 지불하는 물가의 변화를 보여줘요.',5],
+    [/^Employment Situation/i,'미국 고용보고서','신규 고용과 실업률을 함께 볼 수 있어요.',5],
+    [/Job Openings/i,'미국 구인·이직 보고서','기업의 구인과 채용 흐름을 확인해요.',3],
+    [/Import and Export Price|Export and Import Price/i,'미국 수출입물가지수','수입·수출 가격이 전월보다 어떻게 움직였는지 보여줘요.',2],
+    [/Employer Costs|Employment Cost Index/i,'미국 고용비용','기업의 임금과 복리후생 비용을 확인해요.',2],
+    [/Personal Income and Outlays/i,'미국 개인소득·소비지출 (PCE)','소비 흐름과 개인소비지출 물가지수가 함께 나와요.',5],
+    [/Gross Domestic Product|^GDP/i,'미국 국내총생산 (GDP)','미국 경제의 성장 속도를 보여줘요.',4],
+    [/International Transactions and Investment Position/i,'미국 국제거래 및 투자 현황','미국과 해외 간 거래·투자 흐름을 보여줘요.',2]
+  ];
+  const labels = {bls:'미국 노동통계국',bea:'미국 경제분석국',bok:'한국은행'};
+  const sourceUrls = {bls:'https://www.bls.gov/schedule/',bea:'https://www.bea.gov/news/schedule/',bok};
+  const rows = new Map();
+  function add(time,kind,title,detail,source,link,priority=1) {
+    if (time >= lower && time < upper) rows.set(title+'|'+time,{time,kind,title,detail,source,link,priority});
+  }
+  function calendarTime(match) {
+    const [,y,m,d,h,min,sec,z] = match;
+    const utc = Date.UTC(+y,+m-1,+d,+h,+min,+sec);
+    if (z) return utc;
+    const zone = eastern.formatToParts(utc).find(part => part.type==='timeZoneName')?.value;
+    return utc - Number(zone?.replace('GMT','') || '0')*3600000;
+  }
+  function readIcs(payload,key) {
+    const text = payload.replace(/\r?\n[ \t]/g,'');
+    if (!text.includes('BEGIN:VCALENDAR')) throw new Error('Invalid calendar');
+    for (const event of text.split('BEGIN:VEVENT').slice(1)) {
+      const start = event.match(/^DTSTART[^:\r\n]*:(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)/m);
+      const summary = event.match(/^SUMMARY:(.+)/m)?.[1] || '';
+      const name = major.find(item=>item[0].test(summary));
+      if (start && name) add(calendarTime(start),'경제지표',name[1],name[2],labels[key],sourceUrls[key],name[3]);
+    }
+  }
+  function readBok(html) {
+    let parsed = 0;
+    for (const row of html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)) {
+      const cells = [...row[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)]
+        .map(cell => cell[1].replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim());
+      const [date,time,title] = cells;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date||'') || !/^\d{1,2}:\d{2}$/.test(time||'') || !title) continue;
+      const when = Date.parse(date+'T'+time.padStart(5,'0')+':00+09:00');
+      parsed++;
+      const important = /수출입물가|생산자물가|소비자동향|통화정책|국민소득|경제전망/i.test(title);
+      add(when,'경제지표',title,'한국은행의 통계 공표 일정이에요.',labels.bok,bok,important?4:1);
+    }
+    if (!parsed) throw new Error('Missing publication schedule');
+  }
+  const companies = [
+    ['2026-12-18T06:15:00+09:00','나이키 실적 발표','분기 매출과 이익률, 다음 분기 전망을 확인할 수 있어요.','나이키 IR','https://investors.nike.com/news-events/press-releases/detail/580/nike-inc-announces-second-quarter-fiscal-2027-earnings-and-conference-call'],
+    ['2026-12-18T06:30:00+09:00','마이크론 실적 설명회','현지 12월 17일 열리는 기업 실적 설명회 일정이에요. 메모리 사업과 다음 분기 전망을 확인할 수 있어요.','마이크론 IR','https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/']
+  ];
+  for (const [time,...entry] of companies) add(Date.parse(time),'실적',...entry,5);
+  add(Date.parse('2026-12-16T22:30:00+09:00'),'경제지표','미국 소매판매','미국 소비 지출이 얼마나 늘거나 줄었는지 볼 수 있어요.','미국 인구조사국','https://www.census.gov/retail/release_schedule.html',5);
+  const providers = [
+    ['bls',bls,raw=>readIcs(raw,'bls')],['bea',bea,raw=>readIcs(raw,'bea')],['bok',bok,readBok]
+  ];
+  const feeds = await Promise.all(providers.map(async ([id,url,parse])=> {
+    try {
+      const response = await fetch(url,{signal:AbortSignal.timeout(9000),cf:{cacheEverything:true,cacheTtl:1800}});
+      if (!response.ok) throw new Error('Calendar provider failure');
+      parse(await response.text());
+      return {id,status:'current'};
+    } catch {
+      return {id,status:'unavailable'};
+    }
+  }));
+  const fallback = [
+    ['bls','2026-12-15T22:30:00+09:00',0],['bls','2026-12-17T22:30:00+09:00',4],
+    ['bea','2026-12-18T22:30:00+09:00',8],['bea','2026-12-23T22:30:00+09:00',6],['bea','2026-12-23T22:30:00+09:00',7]
+  ];
+  for (const [id,time,index] of fallback) {
+    if (feeds.some(feed => feed.id===id && feed.status==='current')) continue;
+    const [,title,detail,priority] = major[index];
+    add(Date.parse(time),'경제지표',title,detail,labels[id],sourceUrls[id],priority);
+  }
+  if (feeds.some(feed => feed.id==='bok' && feed.status==='unavailable')) {
+    add(Date.parse('2026-12-15T06:00:00+09:00'),'경제지표','2026년 11월 수출입물가지수 및 무역지수(잠정)','수입·수출 가격의 변화를 확인해요.',labels.bok,bok,4);
+  }
+  const sorted = [...rows.values()].sort((a,b)=>a.time-b.time || b.priority-a.priority);
+  return Response.json({events:sorted,feeds,updatedAt:date},{
+    headers:{'Cache-Control':feeds.every(feed=>feed.status==='current')?'public, max-age=180, s-maxage=300':'public, max-age=60'}
+  });
+}
+
 async function handler(request,env,ctx) {
   const url = new URL(request.url);
   if (request.method !== 'GET') return new Response(null,{status:405,headers:{Allow:'GET'}});
@@ -114,6 +209,7 @@ async function handler(request,env,ctx) {
       headers:{'Content-Type':'application/gzip','Cache-Control':'public, max-age=3600'}
     });
   }
+  if (url.pathname === '/api/market-calendar') return marketCalendar();
   if (url.pathname === '/api/us-chart') return foreignChart(url);
   if (url.pathname !== '/api/krx-chart') return new Response('Not found',{status:404});
 
@@ -150,6 +246,6 @@ writeFileSync(join(outputDir,'index.js'), [
   'const html=' + JSON.stringify(html) + ';',
   'const compressed=' + JSON.stringify(compressed) + ';',
   'const backup=' + JSON.stringify(backup) + ';',
-  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(),
+  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(), marketCalendar.toString(),
   'export default {fetch:' + handler.toString() + '};'
 ].join('\n'));
