@@ -16,16 +16,16 @@ try {
   color-scheme:light;
   --bg:#f5f5f5;--panel:#fff;--raised:#f1f1f1;--hover:#ededed;
   --text:#151515;--muted:#575757;--line:#dedede;--accent:#161616;--accent-soft:#e8e8e8;
-  --up:#171717;--down:#616161;--chart-line:#242424;
-  --chart-fill:rgba(36,36,36,.17);--chart-clear:rgba(36,36,36,0);--chart-cross:#787878;
+  --up:#bd2637;--down:#205dc3;--chart-line:#626262;
+  --chart-cross:#787878;
   --panel-shadow:0 10px 24px rgba(0,0,0,.035)
 }
 :root[data-theme="black"]{
   color-scheme:dark;
   --bg:#0c0c0c;--panel:#171717;--raised:#202020;--hover:#272727;
   --text:#f3f3f3;--muted:#aaa;--line:#3b3b3b;--accent:#f1f1f1;--accent-soft:#323232;
-  --up:#f3f3f3;--down:#a4a4a4;--chart-line:#dedede;
-  --chart-fill:rgba(222,222,222,.18);--chart-clear:rgba(222,222,222,0);--chart-cross:#a4a4a4;
+  --up:#ff7282;--down:#72a8ff;--chart-line:#aaa;
+  --chart-cross:#a4a4a4;
   --panel-shadow:none
 }
 *{box-sizing:border-box}
@@ -380,7 +380,7 @@ input::placeholder{color:var(--muted)}
 <script>
 function chartPalette() {
   const css = getComputedStyle(document.documentElement);
-  return Object.fromEntries(['panel','muted','line','up','down','chart-line','chart-fill','chart-clear','chart-cross']
+  return Object.fromEntries(['panel','muted','line','up','down','chart-line','chart-cross']
     .map(key => [key,css.getPropertyValue('--' + key).trim()]));
 }
 let palette = chartPalette();
@@ -410,6 +410,15 @@ const valid = value => Number.isFinite(value) && value > 0;
 const percent = (p, base) => valid(p) && valid(base) ? (p / base - 1) * 100 : null;
 const signed = value => value === null ? '—' : (value > 0 ? '+' : '') + value.toFixed(2) + '%';
 const color = value => value > 0 ? 'up' : value < 0 ? 'down' : '';
+const trendStroke = move => palette[color(move) || 'chart-line'];
+
+function trendFill(ctx,top,bottom,stroke) {
+  const gradient=ctx.createLinearGradient(0,top,0,bottom);
+  gradient.addColorStop(0,stroke+'30');
+  gradient.addColorStop(1,stroke+'00');
+  return gradient;
+}
+
 let currency = 'KRW';
 try { if (localStorage.getItem('marketview:currency') === 'USD') currency = 'USD'; } catch {}
 const displayPrice = price => currency === 'USD' ? price : valid(fx?.rate) ? price * fx.rate : NaN;
@@ -623,13 +632,12 @@ function draw() {
     ctx.fillText((period === '24h' ? hourFmt : dateFmt).format(tick), Math.max(17,x(tick)), height - 6);
   }
   const trace = () => points.forEach((point,index) => index ? ctx.lineTo(x(point.time),y(point.value)) : ctx.moveTo(x(point.time),y(point.value)));
-  const gradient = ctx.createLinearGradient(0,pad,0,bottom);
-  gradient.addColorStop(0,palette['chart-fill']);
-  gradient.addColorStop(1,palette['chart-clear']);
+  const baseline = period === '24h' ? reference.get(selected.symbol)?.price : points[0].value;
+  const stroke = trendStroke(percent(points.at(-1).value,baseline));
   ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pad,bottom); ctx.closePath();
-  ctx.fillStyle = gradient; ctx.fill();
-  ctx.beginPath(); trace(); ctx.strokeStyle = palette['chart-line']; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = palette['chart-line']; ctx.fill();
+  ctx.fillStyle = trendFill(ctx,pad,bottom,stroke); ctx.fill();
+  ctx.beginPath(); trace(); ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = stroke; ctx.fill();
 }
 
 let renderTimer;
@@ -1097,7 +1105,7 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       rows.forEach((row,index) => {
         const [,open,peak,trough,close,volume] = row;
         const center = x(index);
-        const tint = close >= open ? palette.up : palette.down;
+        const tint = trendStroke(close-open);
         ctx.strokeStyle = tint; ctx.fillStyle = tint;
         if (type === 'candle') {
           ctx.beginPath(); ctx.moveTo(center,y(peak)); ctx.lineTo(center,y(trough)); ctx.stroke();
@@ -1112,15 +1120,13 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       });
     }
     if (type !== 'candle') {
+      const stroke = trendStroke(percent(rows.at(-1)[4],rows[0][1]));
       const trace = () => rows.forEach((row,index) => index ? ctx.lineTo(x(index),y(row[4])) : ctx.moveTo(x(index),y(row[4])));
       if (type === 'area') {
-        const gradient = ctx.createLinearGradient(0,top,0,bottom);
-        gradient.addColorStop(0,palette['chart-fill']);
-        gradient.addColorStop(1,palette['chart-clear']);
         ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pointStart,bottom); ctx.closePath();
-        ctx.fillStyle = gradient; ctx.fill();
+        ctx.fillStyle = trendFill(ctx,top,bottom,stroke); ctx.fill();
       }
-      ctx.beginPath(); trace(); ctx.strokeStyle = palette['chart-line']; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+      ctx.beginPath(); trace(); ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
     }
     const [stamp,open,peak,trough,close] = rows[cursor];
     ctx.strokeStyle = palette['chart-cross']; ctx.setLineDash([3,4]);
@@ -1592,7 +1598,7 @@ const indexViews = new Map(), watchViews = new Map(), homeTrends=new Map();
 let homeIndexState=Object.fromEntries(Object.entries(homeSeed.overview||{}).map(([key,series])=>[key,{series,stale:true}]));
 let homeDashboardFetch=0, homeDashboardBusy=false, homeFavoritesOnly=false;
 
-function smallChart(canvas,values) {
+function smallChart(canvas,values,move) {
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if (!width || !height) return;
   const ratio=window.devicePixelRatio||1;
@@ -1609,7 +1615,7 @@ function smallChart(canvas,values) {
     const y=span?4+(max-value)/span*(height-8):height/2;
     if (index===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
   });
-  ctx.strokeStyle=palette['chart-line'];ctx.lineWidth=1.5;ctx.lineJoin='round';ctx.stroke();
+  ctx.strokeStyle=trendStroke(move);ctx.lineWidth=1.5;ctx.lineJoin='round';ctx.stroke();
 }
 
 function buildDashboard() {
@@ -1674,11 +1680,13 @@ function renderHomeIndices() {
     const series=item?.series || [];
     const recent=series.at(-1), previous=series.at(-2);
     value.textContent=recent?decimal.format(recent[1]):'—';
-    info.textContent=recent
-      ? recent[0].slice(4,6)+'/'+recent[0].slice(6,8)+' · '+signed(percent(recent[1],previous?.[1]))+(item.stale?' · 저장값':'')
-      : '지수 시세 확인 중';
+    const move=percent(recent?.[1],previous?.[1]);
+    info.replaceChildren(recent
+      ? recent[0].slice(4,6)+'/'+recent[0].slice(6,8)+' · '
+      : '지수 시세 확인 중');
+    if (recent) info.append(element('span',color(move),signed(move)),item.stale?' · 저장값':'');
     if (!recent) missing++;
-    smallChart(canvas,series.map(row=>row[1]));
+    smallChart(canvas,series.map(row=>row[1]),move);
   }
   $('overviewState').textContent=missing?'일부 시세 확인 중':'최근 기준';
 }
@@ -1699,7 +1707,7 @@ function renderHomeWatch() {
     favorite.textContent=saved?'★':'☆';
     favorite.setAttribute('aria-pressed',String(saved));
     const points=homeTrends.get(symbol)||[];
-    smallChart(canvas,current&&points.length?[...points,current.price]:points);
+    smallChart(canvas,current&&points.length?[...points,current.price]:points,move);
   }
   $('homeWatchState').textContent=visible?'별표로 관심 종목을 저장해요.':'관심 종목이 없어요. ‘관심만’을 끄고 종목에 별표를 눌러보세요.';
 }
@@ -1868,13 +1876,17 @@ function renderFeedMarkets() {
       meta.textContent=fx?.date||'환율 확인 중';
     } else if (key==='btc') {
       value.textContent=formatCrypto(feedBitcoin?.price);
-      meta.textContent=feedBitcoin?'24시간 '+signed(percent(feedBitcoin.price,feedBitcoin.open)):'시세 확인 중';
+      const move=percent(feedBitcoin?.price,feedBitcoin?.open);
+      meta.textContent=feedBitcoin?'24시간 ':'시세 확인 중';
+      if (feedBitcoin) meta.append(element('span',color(move),signed(move)));
     } else {
       const index=homeIndexState[key],series=index?.series||[];
       const last=series.at(-1);
       value.textContent=last?decimal.format(last[1]):'—';
-      meta.textContent=last?last[0].slice(4,6)+'/'+last[0].slice(6,8)+' · '+signed(percent(last[1],series.at(-2)?.[1]))+(index.stale?' · 저장값':''):'시세 확인 중';
-      smallChart(canvas,series.map(row=>row[1]));
+      const move=percent(last?.[1],series.at(-2)?.[1]);
+      meta.textContent=last?last[0].slice(4,6)+'/'+last[0].slice(6,8)+' · ':'시세 확인 중';
+      if (last) meta.append(element('span',color(move),signed(move)),index.stale?' · 저장값':'');
+      smallChart(canvas,series.map(row=>row[1]),move);
     }
   }
 }
