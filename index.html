@@ -16,6 +16,8 @@ header{background:var(--panel);border-bottom:1px solid var(--line)}
 .wrap{width:min(1280px,100% - 64px);margin:auto}
 .mast,.intro,.chartTop,.toolbar,.catalogHead,.catalogFoot,.chartControls,.referenceHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .mast{min-height:62px}.brand{font-weight:850;letter-spacing:.015em}.brand em{color:var(--accent);font-style:normal}
+.mastActions{display:flex;align-items:center;gap:12px}.currencyToggle{padding:2px;border:1px solid var(--line);border-radius:9px;flex-wrap:nowrap}
+.currencyToggle button{padding:4px 8px;font-size:13px}
 .mast a{font-size:14px;color:var(--accent);font-weight:700;text-decoration:none}
 main{padding-block:28px 48px}
 h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height:1.4}
@@ -61,7 +63,7 @@ input::placeholder{color:var(--muted)}
 </style>
 </head>
 <body>
-<header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div><a href="#overnight">장외 가격 보기</a></div></header>
+<header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div><div class="mastActions"><a href="#overnight">장외 가격</a><div class="seg currencyToggle" id="currencyToggle" aria-label="표시 통화"><button type="button" data-currency="KRW" aria-pressed="true">₩ 원</button><button type="button" data-currency="USD" aria-pressed="false">$ 달러</button></div></div></div></header>
 <main class="wrap">
   <div class="intro"><h1>주식 차트</h1></div>
   <div class="desk">
@@ -101,7 +103,7 @@ input::placeholder{color:var(--muted)}
       <div class="labels small"><span>종목</span><span class="num">참고가</span><span class="num">24시간</span><span></span></div><div id="rows"></div>
     </section>
   </div>
-  <p class="foot small">장외 참고가는 바이낸스 무기한선물 마크가격입니다. 24시간 변동률은 같은 선물의 24시간 전 마크가격과 비교합니다. 국내 종목 원화 표시는 USDT를 USD로 간주한 환산 참고값입니다.</p>
+  <p class="foot small">장외 참고가는 바이낸스 무기한선물 마크가격입니다. 24시간 변동률은 같은 선물의 24시간 전 마크가격과 비교합니다. 달러 표시는 1 USDT를 1 USD로 간주한 참고값이에요. 원화 표시는 여기에 원·달러 환율을 적용해요.</p>
   <p class="foot small"><a href="https://www.binance.com/en/futures/NVDAUSDT" target="_blank" rel="noopener">Binance Futures</a> · <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter 환율</a></p>
 </main>
 <script>
@@ -130,8 +132,14 @@ const valid = value => Number.isFinite(value) && value > 0;
 const percent = (p, base) => valid(p) && valid(base) ? (p / base - 1) * 100 : null;
 const signed = value => value === null ? '—' : (value > 0 ? '+' : '') + value.toFixed(2) + '%';
 const color = value => value > 0 ? 'up' : value < 0 ? 'down' : '';
-const asKRW = asset => asset.region === 'kr' && valid(fx?.rate);
-const format = (price, asset) => !valid(price) ? '—' : asKRW(asset) ? whole.format(price * fx.rate) + '원' : decimal.format(price) + ' USDT';
+let currency = 'KRW';
+try { if (localStorage.getItem('marketview:currency') === 'USD') currency = 'USD'; } catch {}
+const displayPrice = price => currency === 'USD' ? price : valid(fx?.rate) ? price * fx.rate : NaN;
+const format = price => {
+  const value = displayPrice(price);
+  if (!valid(value)) return '—';
+  return currency === 'KRW' ? whole.format(value) + '원' : '$' + decimal.format(value);
+};
 const rowNodes = new Map();
 
 async function json(url) {
@@ -262,12 +270,13 @@ function render() {
   $('status').textContent = live ? '실시간 수신' : quoteMap.size ? '마지막 수신값' : touched ? '시세 연결 재시도 중' : '시세 연결 중';
   $('status').classList.toggle('live', live);
   $('name').textContent = selected.name;
-  $('price').textContent = format(quote?.price, selected);
+  $('price').textContent = format(quote?.price);
   $('change').textContent = '24시간 전 대비 ' + signed(delta);
   $('change').className = 'metric ' + color(delta);
   $('contract').textContent = 'Binance Futures · ' + selected.symbol;
   $('updated').textContent = quote ? '갱신 ' + timeFmt.format(quote.time) + ' KST' : '갱신 —';
-  $('fxNote').textContent = asKRW(selected) ? '환율 기준 ' + fx.date : '';
+  $('fxNote').textContent = currency === 'USD' ? 'USDT를 달러로 표시'
+    : valid(fx?.rate) ? '환율 기준 ' + fx.date : '환율을 불러오는 중';
   let count = 0;
   for (const asset of assets) {
     const {row,select,value,change,star} = rowNodes.get(asset);
@@ -279,7 +288,7 @@ function render() {
     select.setAttribute('aria-pressed', String(asset === selected));
     const item = quoteMap.get(asset.symbol);
     const move = percent(item?.price, reference.get(asset.symbol)?.price);
-    value.textContent = format(item?.price, asset);
+    value.textContent = format(item?.price);
     change.textContent = signed(move);
     change.className = 'num ' + color(move);
     star.textContent = watch.has(asset.symbol) ? '★' : '☆';
@@ -305,11 +314,11 @@ function draw() {
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,width,height);
   $('chartState').textContent = existing.length ? '마크가격 · KST' : chartError ? '차트 시세 수신 대기' : '차트 불러오는 중';
-  if (existing.length < 2) return;
+  if (existing.length < 2 || (currency === 'KRW' && !valid(fx?.rate))) return;
   const points = existing.map(point => ({time:point.time,value:point.value}));
   if (quote && quote.time > points.at(-1).time) points.push({time:quote.time,value:quote.price});
   const start = points[0].time, end = points.at(-1).time;
-  const axis = width < 380 ? 71 : 85, pad = 12, bottom = height - 26, right = width - axis;
+  const axis = currency === 'KRW' ? 88 : 70, pad = 12, bottom = height - 26, right = width - axis;
   const min = Math.min(...points.map(p => p.value)), max = Math.max(...points.map(p => p.value));
   const margin = (max - min || max * .004) * .1;
   const low = min - margin, high = max + margin;
@@ -322,7 +331,7 @@ function draw() {
     const val = low + (high - low) * index / 4;
     const lineY = y(val);
     ctx.beginPath(); ctx.moveTo(pad,lineY); ctx.lineTo(right,lineY); ctx.stroke();
-    ctx.fillText(asKRW(selected) ? whole.format(val * fx.rate) : decimal.format(val), right + 7, lineY + 4);
+    ctx.fillText(format(val), right + 7, lineY + 4);
   }
   const ticks = width < 390 ? 3 : 5;
   ctx.textAlign = 'center';
@@ -499,11 +508,20 @@ $('catalogPrev').onclick = () => setCatalogPage(catalogPage - 1);
 $('catalogNext').onclick = () => setCatalogPage(catalogPage + 1);
 bindGroup('catalogRegions','region',region => { catalogRegion = region; refreshVenues(); setCatalogPage(0); });
 
+const usChartVenues = new Set(['NASDAQ','NYSE','AMEX','BATS','IEX','NYSEARCA','CBOE']);
+function stockCurrency(symbol) {
+  const venue = symbol.split(':')[0];
+  return venue === 'KRX' ? 'KRW' : usChartVenues.has(venue) ? 'USD' : null;
+}
+
 function updateStockHeading(symbol) {
   const [exchange,ticker] = symbol.split(':');
   const item = catalogItems.find(entry => entry.symbol === symbol);
   $('stockName').textContent = (item?.region !== 'kr' && displayAliases[ticker]) || item?.name || ticker;
-  $('stockCode').textContent = ticker + ' · ' + (item?.venue || exchange);
+  const nativeCurrency = stockCurrency(symbol);
+  const denomination = currency === 'KRW' ? '원화' : '달러';
+  const label = nativeCurrency ? denomination + (nativeCurrency !== currency ? ' 환산' : '') : '거래소 통화';
+  $('stockCode').textContent = ticker + ' · ' + (item?.venue || exchange) + ' · ' + label;
 }
 
 function openFromCatalog(symbol) {
@@ -546,8 +564,11 @@ function showStock(symbol) {
   const script = document.createElement('script');
   script.async = true;
   script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+  const nativeCurrency = stockCurrency(symbol);
+  const needsConversion = nativeCurrency && nativeCurrency !== currency;
+  const chartSymbol = needsConversion ? symbol + (nativeCurrency === 'KRW' ? '/FX_IDC:USDKRW' : '*FX_IDC:USDKRW') : symbol;
   script.textContent = JSON.stringify({
-    autosize:true, symbol, interval:'D', timezone:'Asia/Seoul',
+    autosize:true, symbol:chartSymbol, interval:'D', timezone:'Asia/Seoul',
     theme:'light', backgroundColor:'#ffffff', gridColor:'#edf1ee', style:detailed ? '1' : '2', locale:'kr',
     hide_top_toolbar:!detailed, hide_side_toolbar:!detailed,
     hide_volume:!detailed, hide_legend:!detailed, hide_bottom_toolbar:!detailed,
@@ -563,6 +584,14 @@ function showStock(symbol) {
 }
 
 bindGroup('chartModes','mode',mode => { chartMode = mode; showStock(activeStock); });
+const currencyButtons = $('currencyToggle').querySelectorAll('[data-currency]');
+for (const button of currencyButtons) button.setAttribute('aria-pressed',String(button.dataset.currency === currency));
+bindGroup('currencyToggle','currency',value => {
+  currency = value;
+  try { localStorage.setItem('marketview:currency',currency); } catch {}
+  showStock(activeStock);
+  render();
+});
 showStock('NASDAQ:NVDA');
 renderCatalog();
 loadCatalog();
