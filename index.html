@@ -29,12 +29,25 @@ canvas{width:100%;height:295px;display:block} .details{border-top:1px solid var(
 .tradingview-widget-container__widget{height:calc(100% - 25px);width:100%}.tradingview-widget-copyright{height:25px;text-align:right;padding:3px 12px;font-size:12px;color:var(--muted)}.tradingview-widget-copyright a{color:var(--muted)}
 .referenceHeading{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:12px}.formFeedback{padding:0 16px 7px;color:var(--muted);font-size:13px}.formFeedback:empty{display:none}
 @media(max-width:520px){.workspaceChart{height:510px}.workbenchBar{padding:12px}.referenceHeading .small{display:block}}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(294px,340px);gap:16px;align-items:start}
+.workbench{min-width:0;margin-bottom:0}.workspaceChart{height:clamp(480px,66vh,735px)}
+.catalog{padding:14px;min-width:0}.catalogHead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px}
+.catalogTools{display:grid;gap:8px}.catalogTools select{min-width:0;width:100%;font:inherit;font-size:14px;color:var(--text);border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:7px 10px}
+.catalogList{display:grid;max-height:calc(66vh - 175px);min-height:230px;overflow:auto;margin-top:9px;align-content:start;scrollbar-width:thin}
+.security{width:100%;text-align:left;display:flex;align-items:center;gap:8px;justify-content:space-between;min-height:43px;border:0;border-bottom:1px solid var(--line);border-radius:4px;background:none;padding:5px 6px}
+.security:hover,.security[aria-pressed=true]{background:#263141}.securityMain{min-width:0}.securityName{display:block;font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.securityMeta{display:block;font-size:12px;color:var(--muted)}
+.securityCode{flex:none;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.catalogFoot{display:flex;gap:6px 10px;justify-content:space-between;align-items:center;margin-top:9px}.catalogFoot button{background:#222b36;border:1px solid #354151;border-radius:7px;padding:4px 8px;font-size:13px}.catalogFoot button:disabled{opacity:.45;cursor:default}
+.catalogSources{margin-top:7px;font-size:12px;color:var(--muted)}.catalogSources a{color:inherit}.referenceHeading{margin-top:25px}
+@media(max-width:1060px){.desk{grid-template-columns:minmax(0,1fr) minmax(246px,285px);gap:12px}}
+@media(max-width:760px){.desk{grid-template-columns:1fr}.catalog{grid-row:1}.catalogList{min-height:104px;max-height:160px}.workspaceChart{height:490px}}
 </style>
 </head>
 <body>
 <header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div></div></header>
 <main class="wrap">
   <div class="intro"><h1>주식 차트</h1><p class="small">캔들 · 거래량 · 기술적 지표</p></div>
+  <div class="desk">
   <section class="panel workbench" aria-label="주식 차트 분석">
     <div class="workbenchBar">
       <form class="symbolForm" id="symbolForm"><input id="symbolInput" aria-label="거래소와 종목 코드" placeholder="거래소:티커 (예: KRX:005930)"><button type="submit">차트 열기</button></form>
@@ -43,6 +56,20 @@ canvas{width:100%;height:295px;display:block} .details{border-top:1px solid var(
     <div class="formFeedback" id="formFeedback" role="status"></div>
     <div class="workspaceChart" id="workspaceChart"></div>
   </section>
+  <aside class="panel catalog" aria-labelledby="catalogTitle">
+    <div class="catalogHead"><h2 id="catalogTitle">종목 탐색</h2><span id="catalogCount" class="small" role="status">불러오는 중</span></div>
+    <div class="catalogTools">
+      <input type="search" id="catalogQuery" placeholder="종목명 또는 티커" aria-label="전체 종목 이름 또는 티커 검색" autocomplete="off">
+      <div class="seg" id="catalogRegions" aria-label="종목 국가">
+        <button data-region="all" aria-pressed="true">전체</button><button data-region="kr" aria-pressed="false">한국</button><button data-region="us" aria-pressed="false">미국</button>
+      </div>
+      <select id="catalogVenue" aria-label="거래소 및 시장"><option value="all">모든 시장</option></select>
+    </div>
+    <div id="catalogList" class="catalogList"></div>
+    <div class="catalogFoot"><span id="catalogRange" class="small"></span><div><button id="catalogPrev" disabled>이전</button> <button id="catalogNext" disabled>다음</button></div></div>
+    <div class="catalogSources"><span id="catalogDates"></span> <a href="https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage" target="_blank" rel="noopener">KRX KIND</a> · <a href="https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs" target="_blank" rel="noopener">Nasdaq Trader</a></div>
+  </aside>
+  </div>
   <div class="referenceHeading"><h2>24시간 장외 참고가</h2><div class="status" id="status" role="status">시세 연결 중</div></div>
   <div class="layout">
     <section class="panel chartPanel" aria-label="선택 종목 차트">
@@ -322,7 +349,139 @@ async function refresh() {
   render();
 }
 
+const aliases = {
+  NVDA:'엔비디아', AAPL:'애플', MSFT:'마이크로소프트', TSLA:'테슬라',
+  AVGO:'브로드컴', AMZN:'아마존', GOOGL:'알파벳 구글', GOOG:'알파벳 구글',
+  META:'메타', MU:'마이크론', AMD:'에이엠디', SOXL:'반도체 3배',
+  QQQ:'나스닥 100', SPY:'에스앤피 500', TSM:'티에스엠씨', PLTR:'팔란티어',
+  IREN:'아이렌', COIN:'코인베이스', NFLX:'넷플릭스'
+};
+const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
+const pageSize = 16;
+const catalogItems = [];
+const catalogDates = new Map();
+const catalogFailures = new Set();
+let catalogRegion = 'all', catalogPage = 0, activeStock = '', catalogLoaded = false;
+const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[\s._:$^-]+/g, '');
+
+function matchesCatalog() {
+  const query = normalize($('catalogQuery').value.trim());
+  const venue = $('catalogVenue').value;
+  return catalogItems
+    .filter(item => (catalogRegion === 'all' || item.region === catalogRegion) && (venue === 'all' || item.venue === venue))
+    .map(item => {
+      const score = !query ? (pinned.includes(item.ticker) ? 50 - pinned.indexOf(item.ticker) : 0)
+        : item.exact.includes(query) ? 4
+        : item.exact.some(value => value.startsWith(query)) ? 3
+        : item.terms.includes(query) ? 1 : -1;
+      return {item, score};
+    })
+    .filter(result => result.score >= 0)
+    .sort((a,b) => b.score - a.score)
+    .map(result => result.item);
+}
+
+function renderCatalog() {
+  const matches = matchesCatalog();
+  const pageCount = Math.max(1,Math.ceil(matches.length / pageSize));
+  catalogPage = Math.min(catalogPage,pageCount - 1);
+  const start = catalogPage * pageSize;
+  const visible = matches.slice(start,start + pageSize);
+  $('catalogCount').textContent = catalogLoaded ? whole.format(matches.length) + '개' : '불러오는 중';
+  $('catalogRange').textContent = visible.length ? whole.format(start + 1) + '–' + whole.format(start + visible.length) : '';
+  $('catalogPrev').disabled = catalogPage < 1;
+  $('catalogNext').disabled = catalogPage + 1 >= pageCount;
+  const list = $('catalogList');
+  const rows = visible.map(item => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'security';
+    button.dataset.symbol = item.symbol;
+    button.setAttribute('aria-pressed',String(item.symbol === activeStock));
+    const main = document.createElement('span');
+    main.className = 'securityMain';
+    const name = document.createElement('span');
+    name.className = 'securityName';
+    name.textContent = item.name;
+    name.title = item.name;
+    const meta = document.createElement('span');
+    meta.className = 'securityMeta';
+    meta.textContent = item.venue + (item.etf ? ' · ETF' : '');
+    const ticker = document.createElement('span');
+    ticker.className = 'securityCode';
+    ticker.textContent = item.ticker;
+    main.append(name,meta);
+    button.append(main,ticker);
+    button.onclick = () => showStock(item.symbol);
+    return button;
+  });
+  if (!rows.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty small';
+    empty.textContent = !catalogLoaded ? '거래소 종목 목록을 불러오는 중입니다.'
+      : catalogFailures.size && !catalogDates.size ? '목록을 불러오지 못했습니다. 상단에서 티커를 직접 입력할 수 있습니다.'
+      : '검색 조건과 일치하는 종목이 없습니다.';
+    rows.push(empty);
+  }
+  list.replaceChildren(...rows);
+  $('catalogDates').textContent = [...catalogDates.values()].filter((date,index,dates) => dates.indexOf(date) === index).join(' · ')
+    + (catalogDates.size ? ' 기준 · ' : '') + (catalogFailures.size ? '일부 목록 로딩 실패 · ' : '');
+}
+
+function refreshVenues() {
+  const dropdown = $('catalogVenue');
+  const previous = dropdown.value;
+  const venues = [...new Set(catalogItems.filter(item => catalogRegion === 'all' || item.region === catalogRegion).map(item => item.venue))];
+  dropdown.replaceChildren(new Option('모든 시장','all'),...venues.sort().map(venue => new Option(venue,venue)));
+  if (venues.includes(previous)) dropdown.value = previous;
+}
+
+async function loadCatalog() {
+  await Promise.all(['kr','us'].map(async region => {
+    try {
+      const response = await fetch('./market-data/' + region + '.json.gz', {signal:AbortSignal.timeout(10000)});
+      if (!response.ok) throw new Error('Catalog request failed');
+      const signature = new Uint8Array(await response.arrayBuffer());
+      const isGzip = signature[0] === 31 && signature[1] === 139;
+      const stream = new Blob([signature]).stream();
+      const payload = await new Response(isGzip ? stream.pipeThrough(new DecompressionStream('gzip')) : stream).json();
+      const items = payload.entries.map(([ticker,name,venue,symbol,etf]) => {
+        const alias = region === 'us' ? aliases[ticker] || '' : '';
+        return {ticker,name,venue,symbol,etf,region,exact:[ticker,name,alias].map(normalize),terms:normalize([ticker,name,symbol,alias].join(' '))};
+      });
+      catalogItems.push(...items);
+      catalogDates.set(region,payload.asOf);
+    } catch {
+      catalogFailures.add(region);
+    }
+  }));
+  catalogLoaded = true;
+  refreshVenues();
+  renderCatalog();
+}
+
+function setCatalogPage(page) {
+  catalogPage = page;
+  renderCatalog();
+  $('catalogList').scrollTop = 0;
+}
+
+$('catalogQuery').addEventListener('input', () => setCatalogPage(0));
+$('catalogQuery').addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return;
+  const first = matchesCatalog()[0];
+  if (first && event.currentTarget.value.trim()) showStock(first.symbol);
+});
+$('catalogVenue').addEventListener('change', () => setCatalogPage(0));
+$('catalogPrev').onclick = () => setCatalogPage(catalogPage - 1);
+$('catalogNext').onclick = () => setCatalogPage(catalogPage + 1);
+bindGroup('catalogRegions','region',region => { catalogRegion = region; refreshVenues(); setCatalogPage(0); });
+
 function showStock(symbol) {
+  activeStock = symbol;
+  for (const button of $('catalogList').querySelectorAll('[data-symbol]')) {
+    button.setAttribute('aria-pressed',String(button.dataset.symbol === symbol));
+  }
   const container = document.createElement('div');
   container.className = 'tradingview-widget-container';
   const view = document.createElement('div');
@@ -369,6 +528,8 @@ $('quick').addEventListener('click', event => {
   if (button) showStock(button.dataset.symbol);
 });
 showStock('NASDAQ:NVDA');
+renderCatalog();
+loadCatalog();
 
 buildRows();
 bindGroup('filters','filter',value => { filter = value; render(); });
