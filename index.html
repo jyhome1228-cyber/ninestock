@@ -40,7 +40,19 @@ h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height
 .chartOptions{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;padding:0 16px 10px 19px;border-bottom:1px solid var(--line)}
 .chartOptions .seg button{padding:5px 8px}
 .chartStyle{gap:2px;background:#f5f8f6;border:1px solid var(--line);border-radius:9px;padding:2px}
-.workspaceChart{height:clamp(370px,56vh,630px);width:100%}
+.workspaceChart{height:clamp(350px,53vh,570px);width:100%}
+[hidden]{display:none!important}
+.quoteSummary{display:flex;align-items:end;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:0 22px 14px}
+.quotePrice{font-size:clamp(25px,3.3vw,39px);font-weight:820;line-height:1.15;font-variant-numeric:tabular-nums}
+.quoteChange{margin-top:5px;font-size:14px;font-weight:700}.quoteTime{font-size:12px;color:var(--muted)}
+.quoteMeta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:11px 22px;border-top:1px solid var(--line);background:#f8faf8}
+.quoteMeta div span{display:block;color:var(--muted);font-size:12px}.quoteMeta div strong{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.chartTime{margin-left:auto;font-size:12px;color:var(--muted);padding:0 5px}
+.securityQuote{text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.securityQuotePrice{display:block;font-size:14px;font-weight:720}.securityQuoteChange{display:block;font-size:12px}
+.cryptoCatalog .security{min-height:51px}.cryptoCatalog .catalogList{max-height:430px}.catalogQuoteBasis{margin-top:5px}
+#weekendView .referenceHeading{margin-top:0}
+@media(max-width:480px){.quoteSummary,.quoteMeta{padding-inline:12px}.quoteMeta{gap:6px}.quoteMeta div strong{font-size:12px}.chartTime{margin-left:0}.cryptoCatalog .catalogList{max-height:170px}}
 .tradingview-widget-container{width:100%;height:100%}.tradingview-widget-container__widget{height:calc(100% - 28px);width:100%}
 .tradingview-widget-copyright{height:28px;padding:4px 14px;text-align:right;color:var(--muted);font-size:12px}
 .catalog{padding:15px}.catalogHead{margin-bottom:11px}
@@ -84,14 +96,18 @@ input::placeholder{color:var(--muted)}
   </div>
 </header>
 <main class="wrap">
-  <div class="intro"><h1 id="marketTitle">주식 차트</h1></div>
-  <div class="desk">
+  <div class="intro" id="marketIntro"><h1 id="marketTitle">주식 차트</h1></div>
+  <div class="desk" id="marketDesk">
   <section class="panel workbench" id="stockChart" aria-label="가격 차트">
     <div class="workbenchBar">
       <div class="stockTitle"><h2 id="stockName">엔비디아</h2><p class="small" id="stockCode">NVDA · NASDAQ</p></div>
       <div class="seg chartModes" id="chartModes" aria-label="차트 보기 방식">
         <button type="button" data-mode="simple" aria-pressed="true">간단히</button><button type="button" data-mode="detail" aria-pressed="false">상세 차트</button>
       </div>
+    </div>
+    <div class="quoteSummary" id="cryptoSummary" hidden>
+      <div><div class="quotePrice" id="cryptoPrice">—</div><p class="quoteChange" id="cryptoChange">전날 대비 —</p></div>
+      <p class="quoteTime" id="cryptoUpdated">Coinbase 시세 불러오는 중</p>
     </div>
     <div class="chartOptions">
       <div class="seg" id="stockRanges" aria-label="조회 기간">
@@ -100,10 +116,16 @@ input::placeholder{color:var(--muted)}
       <div class="seg chartStyle" id="stockStyles" aria-label="차트 모양">
         <button type="button" data-style="line" aria-pressed="true">선</button><button type="button" data-style="area" aria-pressed="false">영역</button><button type="button" data-style="candle" aria-pressed="false">캔들</button>
       </div>
+      <span class="chartTime" id="chartTime">한국시간 · 날짜 기준</span>
     </div>
     <div class="workspaceChart" id="workspaceChart"></div>
+    <div class="quoteMeta" id="cryptoMeta" hidden>
+      <div><span>전날 마감</span><strong id="cryptoClose">—</strong></div>
+      <div><span>24시간 최고</span><strong id="cryptoHigh">—</strong></div>
+      <div><span>24시간 최저</span><strong id="cryptoLow">—</strong></div>
+    </div>
   </section>
-  <aside class="panel catalog" aria-labelledby="catalogTitle">
+  <aside class="panel catalog" id="catalogPanel" aria-labelledby="catalogTitle">
     <div class="catalogHead"><h2 id="catalogTitle">종목 찾기</h2><span id="catalogCount" class="small" role="status">불러오는 중</span></div>
     <div class="catalogTools">
       <input type="search" id="catalogQuery" placeholder="삼성전자, 애플, NVDA 검색" aria-label="종목 이름 또는 티커 검색" autocomplete="off">
@@ -112,12 +134,14 @@ input::placeholder{color:var(--muted)}
       </div>
       <select id="catalogVenue" aria-label="거래소 및 시장"><option value="all">모든 시장</option></select></div>
     </div>
+    <p class="small catalogQuoteBasis" id="catalogQuoteBasis" hidden>현재가 · 전날 대비 (한국시간)</p>
     <div id="catalogList" class="catalogList"></div>
     <div class="catalogFoot"><span id="catalogRange" class="small"></span><div><button id="catalogPrev" disabled>이전</button> <button id="catalogNext" disabled>다음</button></div></div>
     <div class="catalogSources"><span id="catalogDates"></span> <a href="https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage" target="_blank" rel="noopener">KRX KIND</a> · <a href="https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs" target="_blank" rel="noopener">Nasdaq Trader</a></div>
   </aside>
   </div>
-  <div class="referenceHeading" id="overnight"><div><h2>주말시장</h2><p class="referenceHelp">장이 닫힌 뒤에도 일부 주식의 선물 참고 가격을 볼 수 있어요.</p></div><div class="status" id="status" role="status">시세 연결 중</div></div>
+  <section id="weekendView" hidden>
+  <div class="referenceHeading" id="overnight"><div><h1>주말시장</h1><p class="referenceHelp">장이 닫힌 뒤에도 일부 주식의 선물 참고 가격을 볼 수 있어요.</p></div><div class="status" id="status" role="status">시세 연결 중</div></div>
   <div class="layout">
     <section class="panel chartPanel" aria-label="선택 종목 차트">
       <div class="chartTop"><div><h2 id="name">엔비디아</h2><div class="price" id="price">—</div><p class="metric" id="change">24시간 전 대비 —</p></div></div>
@@ -132,6 +156,7 @@ input::placeholder{color:var(--muted)}
   </div>
   <p class="foot small">장외 참고가는 바이낸스 무기한선물 마크가격입니다. 24시간 변동률은 같은 선물의 24시간 전 마크가격과 비교합니다. 달러 표시는 1 USDT를 1 USD로 간주한 참고값이에요. 원화 표시는 여기에 원·달러 환율을 적용해요.</p>
   <p class="foot small"><a href="https://www.binance.com/en/futures/NVDAUSDT" target="_blank" rel="noopener">Binance Futures</a> · <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter 환율</a></p>
+  </section>
 </main>
 <script>
 const assets = [
@@ -194,6 +219,7 @@ async function refreshFX() {
     if (valid(Number(payload?.rate))) fx = {rate:Number(payload.rate), date:payload.date};
   } catch {}
   render();
+  renderCryptoQuotes();
 }
 
 function connect() {
@@ -421,6 +447,85 @@ const cryptoItems = Object.entries(cryptoNames).map(([ticker,name]) => ({
   ticker,name,venue:'Coinbase',symbol:'COINBASE:' + ticker,region:'crypto',etf:false,
   exact:[ticker.toLowerCase(),ticker.slice(0,-3).toLowerCase(),name],terms:ticker.toLowerCase() + name
 }));
+const cryptoQuotes = new Map();
+const cryptoCloses = new Map();
+const cryptoApi = 'https://api.exchange.coinbase.com/products/';
+let cryptoLoading = false, cryptoFetched = 0;
+const hour = 3600000;
+const koreanMidnight = time => Math.floor((time + 9 * hour) / day) * day - 9 * hour;
+const smallDollar = new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:4});
+
+function formatCrypto(price) {
+  return currency === 'USD' && valid(price) && price < 1 ? '$' + smallDollar.format(price) : format(price);
+}
+
+function renderCryptoQuotes() {
+  const item = cryptoItems.find(asset => asset.symbol === activeStock);
+  $('cryptoSummary').hidden = !item;
+  $('cryptoMeta').hidden = !item;
+  if (!item) return;
+  const boundary = koreanMidnight(Date.now());
+  const previousPrice = asset => {
+    const close = cryptoCloses.get(asset.symbol);
+    return close?.boundary === boundary ? close.price : null;
+  };
+  const quote = cryptoQuotes.get(item.symbol);
+  const close = previousPrice(item);
+  const movement = percent(quote?.price,close);
+  $('cryptoPrice').textContent = formatCrypto(quote?.price);
+  $('cryptoChange').textContent = '전날 대비 ' + signed(movement);
+  $('cryptoChange').className = 'quoteChange ' + color(movement);
+  $('cryptoClose').textContent = formatCrypto(close);
+  $('cryptoHigh').textContent = formatCrypto(quote?.high);
+  $('cryptoLow').textContent = formatCrypto(quote?.low);
+  $('cryptoUpdated').textContent = quote
+    ? 'Coinbase · ' + timeFmt.format(quote.fetchedAt) + ' 조회 (한국시간)'
+    : cryptoFetched ? 'Coinbase 시세를 불러오지 못했어요' : 'Coinbase 시세 불러오는 중';
+  for (const row of $('catalogList').querySelectorAll('.security[data-symbol]')) {
+    const asset = cryptoItems.find(entry => entry.symbol === row.dataset.symbol);
+    const priceCell = row.querySelector('.securityQuotePrice');
+    if (!asset || !priceCell) continue;
+    const price = cryptoQuotes.get(asset.symbol)?.price;
+    const delta = percent(price,previousPrice(asset));
+    const deltaCell = row.querySelector('.securityQuoteChange');
+    priceCell.textContent = formatCrypto(price);
+    deltaCell.textContent = signed(delta);
+    deltaCell.className = 'securityQuoteChange ' + color(delta);
+  }
+}
+
+async function refreshCryptoQuotes() {
+  if (catalogRegion !== 'crypto' || $('marketDesk').hidden || cryptoLoading || Date.now() - cryptoFetched < 25000) return;
+  cryptoLoading = true;
+  const boundary = koreanMidnight(Date.now());
+  const priorHour = boundary - hour;
+  const query = new URLSearchParams({granularity:'3600',start:new Date(priorHour).toISOString(),end:new Date(boundary).toISOString()});
+  try {
+    for (let index = 0; index < cryptoItems.length; index += 3) {
+      await Promise.allSettled(cryptoItems.slice(index,index+3).map(async item => {
+        const product = cryptoApi + item.ticker.slice(0,-3) + '-USD';
+        const pulls = [json(product + '/stats').then(stats => {
+          const price = Number(stats.last);
+          if (valid(price)) cryptoQuotes.set(item.symbol,{price,high:Number(stats.high),low:Number(stats.low),fetchedAt:Date.now()});
+        })];
+        if (cryptoCloses.get(item.symbol)?.boundary !== boundary) {
+          pulls.push(json(product + '/candles?' + query).then(candles => {
+            const candle = candles.find(row => row[0] * 1000 === priorHour);
+            const price = Number(candle?.[4]);
+            if (valid(price)) cryptoCloses.set(item.symbol,{price,boundary});
+          }));
+        }
+        await Promise.allSettled(pulls);
+      }));
+      renderCryptoQuotes();
+    }
+  } finally {
+    cryptoFetched = Date.now();
+    cryptoLoading = false;
+    renderCryptoQuotes();
+  }
+}
+
 const currentCatalog = () => catalogRegion === 'crypto' ? cryptoItems : catalogItems;
 const catalogDates = new Map();
 const catalogFailures = new Set();
@@ -469,12 +574,22 @@ function renderCatalog() {
     name.title = item.name;
     const meta = document.createElement('span');
     meta.className = 'securityMeta';
-    meta.textContent = item.venue + (item.etf ? ' · ETF' : '');
+    meta.textContent = item.region === 'crypto' ? item.ticker.slice(0,-3) : item.venue + (item.etf ? ' · ETF' : '');
     const ticker = document.createElement('span');
     ticker.className = 'securityCode';
     ticker.textContent = item.ticker;
     main.append(name,meta);
-    button.append(main,ticker);
+    button.append(main);
+    if (item.region === 'crypto') {
+      const quote = document.createElement('span');
+      quote.className = 'securityQuote';
+      const price = document.createElement('span');
+      price.className = 'securityQuotePrice';
+      const change = document.createElement('span');
+      change.className = 'securityQuoteChange';
+      quote.append(price,change);
+      button.append(quote);
+    } else button.append(ticker);
     button.onclick = () => openFromCatalog(item.symbol);
     return button;
   });
@@ -487,6 +602,9 @@ function renderCatalog() {
     rows.push(empty);
   }
   list.replaceChildren(...rows);
+  $('catalogPanel').classList.toggle('cryptoCatalog',catalogRegion === 'crypto');
+  $('catalogQuoteBasis').hidden = catalogRegion !== 'crypto';
+  renderCryptoQuotes();
   $('catalogRegions').hidden = catalogRegion === 'crypto';
   $('catalogRegions').style.display = catalogRegion === 'crypto' ? 'none' : '';
   $('catalogVenue').hidden = catalogRegion === 'crypto';
@@ -524,7 +642,7 @@ async function loadCatalog() {
     }
   }));
   catalogLoaded = true;
-  updateStockHeading(activeStock);
+  if (activeStock) updateStockHeading(activeStock);
   refreshVenues();
   renderCatalog();
 }
@@ -588,6 +706,9 @@ function showStock(symbol) {
   activeStock = symbol;
   const detailed = chartMode === 'detail';
   updateStockHeading(symbol);
+  $('chartTime').textContent = stockRange === '1D' ? '한국시간 · 시:분'
+    : stockRange === '5D' ? '한국시간 · 날짜와 시각' : '한국시간 · 월/일';
+  renderCryptoQuotes();
   $('workspaceChart').classList.toggle('detailed',detailed);
   if (changed) {
     const ticker = symbol.split(':')[1];
@@ -643,7 +764,7 @@ for (const button of currencyButtons) button.setAttribute('aria-pressed',String(
 bindGroup('currencyToggle','currency',value => {
   currency = value;
   try { localStorage.setItem('marketview:currency',currency); } catch {}
-  showStock(activeStock);
+  if (activeStock) showStock(activeStock);
   render();
 });
 const marketViews = {
@@ -659,17 +780,23 @@ function applyMarket() {
     if (link.dataset.market === route) link.setAttribute('aria-current','location');
     else link.removeAttribute('aria-current');
   });
-  if (route === 'overnight') {
-    if (!activeStock) showStock('NASDAQ:NVDA');
-    $('overnight').scrollIntoView({block:'start'});
-    return;
+  const weekend = route === 'overnight';
+  $('marketIntro').hidden = weekend;
+  $('marketDesk').hidden = weekend;
+  $('weekendView').hidden = !weekend;
+  window.scrollTo(0,0);
+  if (weekend) { draw(); return; }
+  const nextRegion = view?.region || 'all';
+  if (catalogRegion !== nextRegion && (nextRegion === 'crypto' || catalogRegion === 'crypto')) {
+    stockRange = nextRegion === 'crypto' ? '1D' : '3M';
+    for (const button of $('stockRanges').querySelectorAll('[data-range]')) button.setAttribute('aria-pressed',String(button.dataset.range === stockRange));
   }
   $('marketTitle').textContent = view?.title || '주식 차트';
   $('catalogQuery').value = '';
   $('catalogVenue').value = 'all';
   setMarketRegion(view?.region || 'all');
   showStock(view?.symbol || 'NASDAQ:NVDA');
-  window.scrollTo(0,0);
+  refreshCryptoQuotes();
 }
 
 window.addEventListener('hashchange',applyMarket);
@@ -687,6 +814,7 @@ refresh();
 refreshFX();
 loadChart();
 setInterval(refresh, 15000);
+setInterval(refreshCryptoQuotes, 30000);
 setInterval(refreshFX, 3600000);
 setInterval(loadChart, 60000);
 </script>
