@@ -80,6 +80,7 @@ input::placeholder{color:var(--muted)}
 .empty{padding:15px 6px}.foot{margin-top:12px}
 @media(max-width:850px){.wrap{width:calc(100% - 32px)}.desk,.layout{grid-template-columns:1fr}.catalog{grid-row:1}.catalogList{min-height:68px;max-height:151px}.workspaceChart{height:405px}}
 @media(max-width:480px){.wrap{width:calc(100% - 24px)}main{padding-top:19px}.workbenchBar{padding:13px 11px}.chartModes button{font-size:12px;padding:5px 6px}.chartOptions{padding-inline:10px}.chartOptions .seg button{font-size:13px;padding:5px 7px}.workspaceChart{height:350px}.workspaceChart.detailed{height:460px}.chartControls{flex-wrap:wrap}}
+.kr-chart{height:calc(100% - 33px);touch-action:pan-y}.kr-chart-tooltip{min-height:29px;padding:4px 12px 2px;font-variant-numeric:tabular-nums}.kr-chart-message{padding:32px 18px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -220,6 +221,7 @@ async function refreshFX() {
   } catch {}
   render();
   renderCryptoQuotes();
+  updateKoreanCurrency?.();
 }
 
 function connect() {
@@ -439,6 +441,7 @@ const displayAliases = {...aliases, SOXL:'SOXL', SPY:'SPY', QQQ:'QQQ', AMD:'AMD'
 const cryptoNames = {BTCUSD:'비트코인',ETHUSD:'이더리움',SOLUSD:'솔라나',XRPUSD:'엑스알피',DOGEUSD:'도지코인',ADAUSD:'카르다노',AVAXUSD:'아발란체',LINKUSD:'체인링크'};
 const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
 const pageSize = 16;
+let updateKoreanCurrency, koreanChartObserver;
 let chartMode = 'simple', stockRange = '3M', stockStyle = 'line';
 const chartIntervals = {'1D':'5','5D':'30','1M':'D','3M':'D','12M':'D'};
 const chartStyles = {line:'2',area:'3',candle:'1'};
@@ -701,6 +704,161 @@ function openFromCatalog(symbol) {
   }
 }
 
+const koreanSeries = new Map();
+const krxLimits = {'5D':5,'1M':22,'3M':66,'12M':252};
+
+async function drawKoreanStock(symbol,view) {
+  const ticker = symbol.split(':')[1];
+  const frame = stockRange === '1D' ? 'minute' : 'day';
+  const key = ticker + ':' + frame;
+  const cache = koreanSeries.get(key);
+  view.innerHTML = '<p class="kr-chart-message" role="status">국내 시세를 불러오는 중이에요.</p>';
+  try {
+    const expires = Date.now() + 60000;
+    const data = cache && cache.expires > Date.now()
+      ? cache.data : json('/api/krx-chart?' + new URLSearchParams({symbol:ticker,frame}));
+    koreanSeries.set(key,{data,expires:cache?.expires > Date.now() ? cache.expires : expires});
+    const result = await data;
+    if (!view.isConnected) return;
+    const rows = frame === 'minute' ? aggregateMinutes(result.rows) : result.rows.slice(-krxLimits[stockRange]);
+    if (rows.length < 2) throw new Error('Missing chart history');
+    paintKoreanStock(view,rows,frame);
+  } catch {
+    koreanSeries.delete(key);
+    if (!view.isConnected) return;
+    const message = document.createElement('div');
+    message.className = 'kr-chart-message';
+    message.textContent = '이 종목의 차트 시세를 지금 불러올 수 없어요. ';
+    const link = document.createElement('a');
+    link.href = 'https://finance.naver.com/item/main.naver?code=' + encodeURIComponent(ticker);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = '시세 원본 보기';
+    message.append(link);
+    view.replaceChildren(message);
+  }
+}
+
+function aggregateMinutes(rows) {
+  const buckets = new Map();
+  for (const [stamp,,,,price] of rows) {
+    const minute = Number(stamp.slice(-2));
+    const key = stamp.slice(0,-2) + String(Math.floor(minute / 5) * 5).padStart(2,'0');
+    const bucket = buckets.get(key);
+    if (!bucket) buckets.set(key,[key,price,price,price,price,0]);
+    else {
+      bucket[2] = Math.max(bucket[2],price);
+      bucket[3] = Math.min(bucket[3],price);
+      bucket[4] = price;
+    }
+  }
+  return [...buckets.values()];
+}
+
+function paintKoreanStock(view,rows,frame) {
+  const type = stockStyle;
+  const withVolume = chartMode === 'detail' && frame === 'day';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'kr-chart';
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label','국내 주식 가격 차트. 좌우 방향키로 시각별 가격을 확인할 수 있어요.');
+  const tip = document.createElement('p');
+  tip.className = 'kr-chart-tooltip small';
+  view.replaceChildren(tip,canvas);
+  const ctx = canvas.getContext('2d');
+  const asCurrency = value => currency === 'KRW' ? value : valid(fx?.rate) ? value / fx.rate : NaN;
+  const label = value => !Number.isFinite(value) ? '—' : currency === 'KRW' ? whole.format(value) + '원' : '$' + decimal.format(value);
+  const chartDate = stamp => Number(stamp.slice(4,6)) + '/' + Number(stamp.slice(6,8));
+  const chartTime = stamp => stamp.slice(8,10) + ':' + stamp.slice(10,12);
+  let cursor = rows.length - 1, pointStart = 12, pointWidth = 1;
+  const rangeLow = Math.min(...rows.map(row => type === 'candle' ? row[3] : row[4]));
+  const rangeHigh = Math.max(...rows.map(row => type === 'candle' ? row[2] : row[4]));
+  const margin = Math.max((rangeHigh - rangeLow) * .07, rangeHigh * .001);
+  const low = rangeLow - margin, high = rangeHigh + margin;
+  const maxVolume = Math.max(...rows.map(row => row[5]),1);
+  function redraw() {
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
+    const ratio = window.devicePixelRatio || 1;
+    const frameWidth = Math.round(width * ratio), frameHeight = Math.round(height * ratio);
+    if (canvas.width !== frameWidth || canvas.height !== frameHeight) { canvas.width = frameWidth; canvas.height = frameHeight; }
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,width,height);
+    const right = width - (width < 440 ? 78 : 94);
+    const top = 12, bottom = height - (withVolume ? 76 : 32);
+    pointStart = 12;
+    pointWidth = Math.max(1,right - pointStart);
+    const x = index => pointStart + index / (rows.length - 1) * pointWidth;
+    const y = price => bottom - (price - low) / (high - low) * (bottom - top);
+    ctx.font = '12px system-ui';
+    ctx.strokeStyle = '#e3eae6';
+    ctx.fillStyle = '#586864';
+    for (let i = 0; i < 5; i++) {
+      const price = low + (high - low) * i / 4;
+      const line = y(price);
+      ctx.beginPath(); ctx.moveTo(pointStart,line); ctx.lineTo(right,line); ctx.stroke();
+      ctx.fillText(label(asCurrency(price)),right + 7,line + 4);
+    }
+    const ticks = width < 470 ? 3 : 5;
+    for (let i = 0; i < ticks; i++) {
+      const index = Math.round(i * (rows.length - 1) / (ticks - 1));
+      const time = frame === 'minute' ? chartTime(rows[index][0]) : chartDate(rows[index][0]);
+      ctx.fillText(time,Math.max(3,x(index)-14),height-8);
+    }
+    const bar = Math.min(12,Math.max(1,pointWidth / rows.length * .68));
+    if (type === 'candle' || withVolume) {
+      rows.forEach((row,index) => {
+        const [,open,peak,trough,close,volume] = row;
+        const center = x(index);
+        const tint = close >= open ? '#b53541' : '#295ab5';
+        ctx.strokeStyle = tint; ctx.fillStyle = tint;
+        if (type === 'candle') {
+          ctx.beginPath(); ctx.moveTo(center,y(peak)); ctx.lineTo(center,y(trough)); ctx.stroke();
+          ctx.fillRect(center-bar/2,Math.min(y(open),y(close)),bar,Math.max(1,Math.abs(y(open)-y(close))));
+        }
+        if (withVolume) {
+          const size = volume / maxVolume * 35;
+          ctx.globalAlpha = .36;
+          ctx.fillRect(center-bar/2,height-29-size,bar,size);
+          ctx.globalAlpha = 1;
+        }
+      });
+    }
+    if (type !== 'candle') {
+      const trace = () => rows.forEach((row,index) => index ? ctx.lineTo(x(index),y(row[4])) : ctx.moveTo(x(index),y(row[4])));
+      if (type === 'area') {
+        const gradient = ctx.createLinearGradient(0,top,0,bottom);
+        gradient.addColorStop(0,'#c0e8da');
+        gradient.addColorStop(1,'#f6fbf9');
+        ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pointStart,bottom); ctx.closePath();
+        ctx.fillStyle = gradient; ctx.fill();
+      }
+      ctx.beginPath(); trace(); ctx.strokeStyle = '#16806a'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+    }
+    const [stamp,open,peak,trough,close] = rows[cursor];
+    ctx.strokeStyle = '#77847f'; ctx.setLineDash([3,4]);
+    ctx.beginPath(); ctx.moveTo(x(cursor),top); ctx.lineTo(x(cursor),bottom); ctx.stroke(); ctx.setLineDash([]);
+    const dateAndTime = chartDate(stamp) + (frame === 'minute' ? ' ' + chartTime(stamp) : '');
+    tip.textContent = dateAndTime + ' · ' + label(asCurrency(close))
+      + (type === 'candle' ? ' · 시가 ' + label(asCurrency(open)) + ' · 고가 ' + label(asCurrency(peak)) + ' · 저가 ' + label(asCurrency(trough)) : '');
+  }
+  function setCursor(index) {
+    cursor = Math.max(0,Math.min(rows.length-1,index));
+    redraw();
+  }
+  canvas.addEventListener('pointermove',event => setCursor(Math.round((event.offsetX-pointStart)/pointWidth*(rows.length-1))));
+  canvas.addEventListener('keydown',event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    setCursor(cursor + (event.key === 'ArrowLeft' ? -1 : 1));
+  });
+  koreanChartObserver?.disconnect();
+  koreanChartObserver = new ResizeObserver(redraw);
+  koreanChartObserver.observe(canvas);
+  updateKoreanCurrency = redraw;
+  redraw();
+}
+
 function showStock(symbol) {
   const changed = activeStock !== symbol;
   activeStock = symbol;
@@ -721,6 +879,8 @@ function showStock(symbol) {
   for (const button of $('catalogList').querySelectorAll('[data-symbol]')) {
     button.setAttribute('aria-pressed',String(button.dataset.symbol === symbol));
   }
+  koreanChartObserver?.disconnect();
+  updateKoreanCurrency = null;
   const container = document.createElement('div');
   container.className = 'tradingview-widget-container';
   const view = document.createElement('div');
@@ -731,6 +891,17 @@ function showStock(symbol) {
   link.href = 'https://www.tradingview.com/';
   link.rel = 'noopener nofollow';
   link.target = '_blank';
+  const korean = symbol.startsWith('KRX:');
+  if (korean) {
+    const ticker = symbol.split(':')[1];
+    link.href = 'https://finance.naver.com/item/main.naver?code=' + encodeURIComponent(ticker);
+    link.textContent = stockRange === '1D' ? 'NAVER Pay 증권 · 5분 단위 가격 집계 · 한국시간' : '일별 시세 · NAVER Pay 증권';
+    credit.append(link);
+    container.append(view,credit);
+    $('workspaceChart').replaceChildren(container);
+    drawKoreanStock(symbol,view);
+    return;
+  }
   link.textContent = '차트 및 시세 by TradingView';
   credit.append(link);
 
