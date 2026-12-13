@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="국내외 주식 차트와 기술적 지표, 장외 참고가를 확인하세요.">
+<title>마켓뷰 · 주식 차트</title>
+<style>
+:root{color-scheme:dark;--bg:#101319;--panel:#161b23;--line:#2b323e;--text:#edf0f5;--muted:#aab5c6;--mint:#7ce2c4;--up:#fa8b92;--down:#91b9ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.025em}
+button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+header{border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:1}
+.wrap{width:min(1440px,100% - 72px);margin:auto}.mast{display:flex;align-items:center;justify-content:space-between;min-height:64px;gap:16px}.brand{font-weight:850;letter-spacing:.03em;font-size:17px}.brand em{font-style:normal;color:var(--mint)}
+main{padding-block:34px 48px}.intro,.chartTop,.toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px}.intro{margin-bottom:20px}
+h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:17px}
+.small{font-size:13px;color:var(--muted)}.status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px}.status::before{content:"";width:7px;height:7px;border-radius:50%;background:#e4ad74}.status.live::before{background:var(--mint)}
+.layout{display:grid;grid-template-columns:minmax(0,1.56fr) minmax(345px,1fr);gap:18px;align-items:start}.panel{border:1px solid var(--line);background:var(--panel);border-radius:14px;min-width:0}.chartPanel{padding:24px}.chartTop{align-items:flex-start}.chartTop h2{font-size:19px}.price{font-size:36px;font-weight:750;letter-spacing:-.04em;line-height:1.22;margin-top:6px;font-variant-numeric:tabular-nums}
+.badge{padding:3px 8px;background:#20352f;color:var(--mint);border-radius:5px;font-size:13px;white-space:nowrap}.metric{margin-top:7px;font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
+.chartControls{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:23px 0 9px}.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{background:none;border:1px solid transparent;border-radius:7px;padding:5px 9px;font-size:13px;color:var(--muted);white-space:nowrap}.seg button[aria-pressed=true]{background:#252e3b;border-color:#354151;color:var(--text)}
+canvas{width:100%;height:295px;display:block} .details{border-top:1px solid var(--line);padding-top:12px;margin-top:7px;display:flex;align-items:center;gap:6px 20px;flex-wrap:wrap}
+.listPanel{padding:18px 0 4px}.toolbar{padding:0 16px}.filters{padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}input{min-width:0;width:100%;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:7px 10px;font-size:14px}input::placeholder{color:var(--muted)}.labels,.row{display:grid;grid-template-columns:minmax(94px,1fr) minmax(103px,1.25fr) 80px 34px;align-items:center;gap:8px;padding:0 14px}.labels{border-block:1px solid var(--line);min-height:35px}.row{min-height:58px;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.row.active{background:#202938}.row:hover{background:#252e3b}.row button{background:none;border:0;padding:4px 0}.select{text-align:left;overflow:hidden;font-size:14px;font-weight:700}.select span{display:block;font-weight:400;line-height:1.15}.num{text-align:right;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}.star{color:var(--muted);border-radius:6px;font-size:20px}.star[aria-pressed=true]{color:var(--mint)}.empty{padding:24px 16px}.foot{margin-top:14px}.foot a{color:inherit;text-underline-offset:3px}
+@media(max-width:920px){.layout{grid-template-columns:1fr}.wrap{width:calc(100% - 36px)}}@media(max-width:520px){.wrap{width:calc(100% - 24px)}.chartPanel{padding:15px}main{padding-top:22px}.intro{align-items:flex-start}.intro .small{display:none}canvas{height:230px}.chartControls{flex-wrap:wrap}.price{font-size:29px}.labels,.row{padding-inline:11px;gap:4px}.row .num{font-size:13px}}
+.workbench{margin-bottom:28px;overflow:hidden}
+.workbenchBar{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.symbolForm{display:flex;gap:8px;align-items:center;flex:1;min-width:min(100%,320px);max-width:480px}
+.symbolForm input{flex:1}.symbolForm button{flex:none}.symbolForm button,.quick button{border:1px solid #354151;background:#222b36;border-radius:7px;padding:6px 9px;font-size:13px}
+.quick{display:flex;gap:6px;flex-wrap:wrap}.workspaceChart{height:clamp(460px,68vh,780px);width:100%}.tradingview-widget-container{width:100%;height:100%}
+.tradingview-widget-container__widget{height:calc(100% - 25px);width:100%}.tradingview-widget-copyright{height:25px;text-align:right;padding:3px 12px;font-size:12px;color:var(--muted)}.tradingview-widget-copyright a{color:var(--muted)}
+.referenceHeading{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:12px}.formFeedback{padding:0 16px 7px;color:var(--muted);font-size:13px}.formFeedback:empty{display:none}
+@media(max-width:520px){.workspaceChart{height:510px}.workbenchBar{padding:12px}.referenceHeading .small{display:block}}
+</style>
+</head>
+<body>
+<header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div></div></header>
+<main class="wrap">
+  <div class="intro"><h1>주식 차트</h1><p class="small">캔들 · 거래량 · 기술적 지표</p></div>
+  <section class="panel workbench" aria-label="주식 차트 분석">
+    <div class="workbenchBar">
+      <form class="symbolForm" id="symbolForm"><input id="symbolInput" aria-label="거래소와 종목 코드" placeholder="거래소:티커 (예: KRX:005930)"><button type="submit">차트 열기</button></form>
+      <div class="quick" id="quick" aria-label="주요 종목"><button data-symbol="KRX:005930">삼성전자</button><button data-symbol="KRX:000660">SK하이닉스</button><button data-symbol="NASDAQ:NVDA">엔비디아</button><button data-symbol="AMEX:SOXL">SOXL</button></div>
+    </div>
+    <div class="formFeedback" id="formFeedback" role="status"></div>
+    <div class="workspaceChart" id="workspaceChart"></div>
+  </section>
+  <div class="referenceHeading"><h2>24시간 장외 참고가</h2><div class="status" id="status" role="status">시세 연결 중</div></div>
+  <div class="layout">
+    <section class="panel chartPanel" aria-label="선택 종목 차트">
+      <div class="chartTop"><div><h2 id="name">엔비디아</h2><div class="price" id="price">—</div><p class="metric" id="change">24시간 전 대비 —</p></div><span class="badge">장외 참고가</span></div>
+      <div class="chartControls"><div class="seg" id="periods" aria-label="차트 범위"><button data-period="24h" aria-pressed="true">24시간</button><button data-period="7d" aria-pressed="false">7일</button></div><span class="small" id="chartState" role="status">차트 불러오는 중</span></div>
+      <canvas id="chart" role="img" aria-label="선택 종목의 마크가격 추이"></canvas>
+      <div class="details small"><span id="contract">Binance Futures · NVDAUSDT</span><span id="updated">갱신 —</span><span id="fxNote"></span></div>
+    </section>
+    <section class="panel listPanel" aria-labelledby="market"><div class="toolbar"><h2 id="market">참고가 제공 종목</h2><span class="small" id="total"></span></div>
+      <div class="filters"><input id="search" type="search" autocomplete="off" placeholder="종목명 또는 티커 검색" aria-label="종목명 또는 티커 검색"><div class="seg" id="filters" aria-label="종목 필터"><button data-filter="all" aria-pressed="true">전체</button><button data-filter="kr" aria-pressed="false">한국</button><button data-filter="us" aria-pressed="false">미국</button><button data-filter="watch" aria-pressed="false">관심</button></div></div>
+      <div class="labels small"><span>종목</span><span class="num">참고가</span><span class="num">24시간</span><span></span></div><div id="rows"></div>
+    </section>
+  </div>
+  <p class="foot small">장외 참고가는 바이낸스 무기한선물 마크가격입니다. 24시간 변동률은 같은 선물의 24시간 전 마크가격과 비교합니다. 국내 종목 원화 표시는 USDT를 USD로 간주한 환산 참고값입니다.</p>
+  <p class="foot small"><a href="https://www.binance.com/en/futures/NVDAUSDT" target="_blank" rel="noopener">Binance Futures</a> · <a href="https://frankfurter.dev/" target="_blank" rel="noopener">Frankfurter 환율</a></p>
+</main>
+<script>
+const assets = [
+  {name:'엔비디아', ticker:'NVDA', symbol:'NVDAUSDT', region:'us'},
+  {name:'삼성전자', ticker:'005930', symbol:'SAMSUNGUSDT', region:'kr'},
+  {name:'SK하이닉스', ticker:'000660', symbol:'SKHYNIXUSDT', region:'kr'},
+  {name:'브로드컴', ticker:'AVGO', symbol:'AVGOUSDT', region:'us'},
+  {name:'SOXL', ticker:'SOXL', symbol:'SOXLUSDT', region:'us'}
+];
+const api = 'https://fapi.binance.com/fapi/v1';
+const day = 86400000;
+const timeFmt = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const dateFmt = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'});
+const hourFmt = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const whole = new Intl.NumberFormat('ko-KR',{maximumFractionDigits:0});
+const decimal = new Intl.NumberFormat('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const $ = id => document.getElementById(id);
+const quoteMap = new Map();
+const reference = new Map();
+const chartCache = new Map();
+let selected = assets[0], period = '24h', filter = 'all', fx, socket, reconnect, lastStream = 0, chartRequest = 0, chartError = false, touched = false;
+let watch = new Set();
+try { watch = new Set(JSON.parse(localStorage.getItem('marketview:reference-watch') || '[]')); } catch {}
+const valid = value => Number.isFinite(value) && value > 0;
+const percent = (p, base) => valid(p) && valid(base) ? (p / base - 1) * 100 : null;
+const signed = value => value === null ? '—' : (value > 0 ? '+' : '') + value.toFixed(2) + '%';
+const color = value => value > 0 ? 'up' : value < 0 ? 'down' : '';
+const asKRW = asset => asset.region === 'kr' && valid(fx?.rate);
+const format = (price, asset) => !valid(price) ? '—' : asKRW(asset) ? whole.format(price * fx.rate) + '원' : decimal.format(price) + ' USDT';
+const rowNodes = new Map();
+
+async function json(url) {
+  const response = await fetch(url, {signal:AbortSignal.timeout(9000)});
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}
+
+function updateQuote(symbol, price, time) {
+  if (!valid(price) || !valid(time) || time < (quoteMap.get(symbol)?.time || 0)) return;
+  quoteMap.set(symbol, {price,time});
+}
+
+async function refreshQuotes() {
+  await Promise.allSettled(assets.map(async asset => {
+    const result = await json(api + '/premiumIndex?symbol=' + asset.symbol);
+    updateQuote(asset.symbol, Number(result.markPrice), Number(result.time));
+  }));
+  render();
+}
+
+async function refreshFX() {
+  try {
+    const payload = await json('https://api.frankfurter.dev/v2/rate/USD/KRW');
+    if (valid(Number(payload?.rate))) fx = {rate:Number(payload.rate), date:payload.date};
+  } catch {}
+  render();
+}
+
+function connect() {
+  clearTimeout(reconnect);
+  const streams = assets.map(asset => asset.symbol.toLowerCase() + '@markPrice@1s').join('/');
+  socket = new WebSocket('wss://fstream.binance.com/market/stream?streams=' + streams);
+  socket.onmessage = event => {
+    let packet;
+    try { packet = JSON.parse(event.data).data; } catch { return; }
+    if (!packet || !valid(Number(packet.p)) || !valid(Number(packet.E))) return;
+    lastStream = Date.now();
+    updateQuote(packet.s, Number(packet.p), Number(packet.E));
+    if (packet.s === selected.symbol && Number(packet.E) - (reference.get(packet.s)?.time || 0) > 5 * 60000) refreshBaseline(selected, Number(packet.E));
+    queueRender();
+  };
+  socket.onerror = () => socket.close();
+  socket.onclose = () => { reconnect = setTimeout(connect, 6000); render(); };
+}
+
+function normalizeCandles(payload) {
+  if (!Array.isArray(payload)) throw new Error('Invalid candles');
+  return payload.map(candle => ({time:Number(candle[0]),value:Number(candle[4]),close:Number(candle[6])}))
+    .filter(point => valid(point.time) && valid(point.value) && valid(point.close));
+}
+
+let busyBaseline = new Set();
+async function refreshBaseline(asset, time) {
+  if (!valid(time) || busyBaseline.has(asset.symbol)) return;
+  busyBaseline.add(asset.symbol);
+  reference.set(asset.symbol, {time, price:reference.get(asset.symbol)?.price ?? null});
+  try {
+    const target = time - day;
+    const candles = normalizeCandles(await json(api + '/markPriceKlines?symbol=' + asset.symbol + '&interval=1m&endTime=' + target + '&limit=3'));
+    const last = candles.filter(candle => candle.close <= target).at(-1);
+    reference.set(asset.symbol, {time,price:last?.value ?? null});
+  } catch {
+    reference.set(asset.symbol, {time,price:null});
+  } finally {
+    busyBaseline.delete(asset.symbol);
+    render();
+  }
+}
+
+async function loadChart() {
+  const asset = selected;
+  const range = period;
+  const request = ++chartRequest;
+  chartError = false;
+  render();
+  try {
+    const hourly = range === '7d';
+    const points = normalizeCandles(await json(api + '/markPriceKlines?symbol=' + asset.symbol + '&interval=' + (hourly ? '1h&limit=168' : '15m&limit=96')));
+    if (points.length < 2) throw new Error('Incomplete candles');
+    chartCache.set(asset.symbol + range, points);
+  } catch {
+    if (request === chartRequest) chartError = true;
+  }
+  if (request === chartRequest) render();
+}
+
+function buildRows() {
+  for (const asset of assets) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const select = document.createElement('button');
+    select.className = 'select';
+    const caption = document.createElement('span');
+    caption.className = 'small';
+    caption.textContent = asset.ticker;
+    select.append(asset.name, caption);
+    select.onclick = () => {
+      if (selected === asset) return;
+      selected = asset;
+      loadChart();
+    };
+    const value = document.createElement('span');
+    value.className = 'num';
+    const change = document.createElement('span');
+    const star = document.createElement('button');
+    star.className = 'star';
+    star.onclick = () => {
+      if (watch.has(asset.symbol)) watch.delete(asset.symbol);
+      else watch.add(asset.symbol);
+      try { localStorage.setItem('marketview:reference-watch', JSON.stringify([...watch])); } catch {}
+      render();
+    };
+    row.append(select, value, change, star);
+    $('rows').append(row);
+    rowNodes.set(asset, {row,select,value,change,star});
+  }
+  const empty = document.createElement('p');
+  empty.id = 'empty';
+  empty.className = 'empty small';
+  $('rows').append(empty);
+}
+
+function render() {
+  const quote = quoteMap.get(selected.symbol);
+  const delta = percent(quote?.price, reference.get(selected.symbol)?.price);
+  const live = Date.now() - lastStream < 12000 && socket?.readyState === WebSocket.OPEN;
+  $('status').textContent = live ? '실시간 수신' : quoteMap.size ? '마지막 수신값' : touched ? '시세 연결 재시도 중' : '시세 연결 중';
+  $('status').classList.toggle('live', live);
+  $('name').textContent = selected.name;
+  $('price').textContent = format(quote?.price, selected);
+  $('change').textContent = '24시간 전 대비 ' + signed(delta);
+  $('change').className = 'metric ' + color(delta);
+  $('contract').textContent = 'Binance Futures · ' + selected.symbol;
+  $('updated').textContent = quote ? '갱신 ' + timeFmt.format(quote.time) + ' KST' : '갱신 —';
+  $('fxNote').textContent = asKRW(selected) ? '환율 기준 ' + fx.date : '';
+  const term = $('search').value.trim().toLowerCase();
+  let count = 0;
+  for (const asset of assets) {
+    const {row,select,value,change,star} = rowNodes.get(asset);
+    const allowed = filter === 'all' || filter === asset.region || (filter === 'watch' && watch.has(asset.symbol));
+    row.hidden = !allowed || ![asset.name,asset.ticker,asset.symbol].some(part => part.toLowerCase().includes(term));
+    row.style.display = row.hidden ? 'none' : '';
+    if (!row.hidden) count++;
+    row.classList.toggle('active', asset === selected);
+    select.setAttribute('aria-pressed', String(asset === selected));
+    const item = quoteMap.get(asset.symbol);
+    const move = percent(item?.price, reference.get(asset.symbol)?.price);
+    value.textContent = format(item?.price, asset);
+    change.textContent = signed(move);
+    change.className = 'num ' + color(move);
+    star.textContent = watch.has(asset.symbol) ? '★' : '☆';
+    star.setAttribute('aria-label', asset.name + ' 관심종목');
+    star.setAttribute('aria-pressed', String(watch.has(asset.symbol)));
+  }
+  $('total').textContent = count + '개';
+  $('empty').hidden = count > 0;
+  $('empty').textContent = filter === 'watch' && !term ? '별표를 눌러 관심 종목을 추가하세요.' : '조건에 맞는 종목이 없어요.';
+  draw();
+}
+
+function draw() {
+  const chart = $('chart');
+  const existing = chartCache.get(selected.symbol + period) || [];
+  const quote = quoteMap.get(selected.symbol);
+  const ratio = devicePixelRatio || 1;
+  const width = chart.clientWidth, height = chart.clientHeight;
+  if (!width || !height) return;
+  const targetWidth = Math.round(width * ratio), targetHeight = Math.round(height * ratio);
+  if (chart.width !== targetWidth || chart.height !== targetHeight) { chart.width = targetWidth; chart.height = targetHeight; }
+  const ctx = chart.getContext('2d');
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,width,height);
+  $('chartState').textContent = existing.length ? '마크가격 · KST' : chartError ? '차트 시세 수신 대기' : '차트 불러오는 중';
+  if (existing.length < 2) return;
+  const points = existing.map(point => ({time:point.time,value:point.value}));
+  if (quote && quote.time > points.at(-1).time) points.push({time:quote.time,value:quote.price});
+  const start = points[0].time, end = points.at(-1).time;
+  const axis = width < 380 ? 71 : 85, pad = 12, bottom = height - 26, right = width - axis;
+  const min = Math.min(...points.map(p => p.value)), max = Math.max(...points.map(p => p.value));
+  const margin = (max - min || max * .004) * .1;
+  const low = min - margin, high = max + margin;
+  const x = t => pad + (t - start) / (end - start) * (right - pad);
+  const y = v => bottom - (v - low) / (high - low) * (bottom - pad);
+  ctx.font = '11px system-ui';
+  ctx.fillStyle = '#aab5c6';
+  ctx.strokeStyle = '#2b323e';
+  for (let index = 0; index < 5; index++) {
+    const val = low + (high - low) * index / 4;
+    const lineY = y(val);
+    ctx.beginPath(); ctx.moveTo(pad,lineY); ctx.lineTo(right,lineY); ctx.stroke();
+    ctx.fillText(asKRW(selected) ? whole.format(val * fx.rate) : decimal.format(val), right + 7, lineY + 4);
+  }
+  const ticks = width < 390 ? 3 : 5;
+  ctx.textAlign = 'center';
+  for (let index = 0; index < ticks; index++) {
+    const tick = start + (end - start) * index / (ticks - 1);
+    ctx.fillText((period === '24h' ? hourFmt : dateFmt).format(tick), Math.max(17,x(tick)), height - 6);
+  }
+  const trace = () => points.forEach((point,index) => index ? ctx.lineTo(x(point.time),y(point.value)) : ctx.moveTo(x(point.time),y(point.value)));
+  const gradient = ctx.createLinearGradient(0,pad,0,bottom);
+  gradient.addColorStop(0,'rgba(124,226,196,.26)');
+  gradient.addColorStop(1,'rgba(124,226,196,0)');
+  ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pad,bottom); ctx.closePath();
+  ctx.fillStyle = gradient; ctx.fill();
+  ctx.beginPath(); trace(); ctx.strokeStyle = '#7ce2c4'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = '#7ce2c4'; ctx.fill();
+}
+
+let renderTimer;
+function queueRender() {
+  if (renderTimer) return;
+  renderTimer = setTimeout(() => { renderTimer = null; render(); }, 230);
+}
+
+function bindGroup(id, field, update) {
+  const group = $(id);
+  group.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || button.getAttribute('aria-pressed') === 'true') return;
+    group.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    update(button.dataset[field]);
+  });
+}
+
+async function refresh() {
+  if (!lastStream || Date.now() - lastStream > 12000) await refreshQuotes();
+  for (const asset of assets) {
+    const time = quoteMap.get(asset.symbol)?.time;
+    if (valid(time) && time - (reference.get(asset.symbol)?.time || 0) > (reference.get(asset.symbol)?.price ? 5 * 60000 : 0)) refreshBaseline(asset, time);
+  }
+  touched = true;
+  render();
+}
+
+function showStock(symbol) {
+  const container = document.createElement('div');
+  container.className = 'tradingview-widget-container';
+  const view = document.createElement('div');
+  view.className = 'tradingview-widget-container__widget';
+  const credit = document.createElement('div');
+  credit.className = 'tradingview-widget-copyright';
+  const link = document.createElement('a');
+  link.href = 'https://www.tradingview.com/';
+  link.rel = 'noopener nofollow';
+  link.target = '_blank';
+  link.textContent = '차트 및 시세 by TradingView';
+  credit.append(link);
+
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+  script.textContent = JSON.stringify({
+    autosize:true, symbol, interval:'D', timezone:'Asia/Seoul',
+    theme:'dark', backgroundColor:'#161b23', style:'1', locale:'kr',
+    allow_symbol_change:true, hide_side_toolbar:false, withdateranges:true,
+    support_host:'https://www.tradingview.com'
+  });
+  script.onerror = () => {
+    view.textContent = '차트를 불러오지 못했습니다. 아래 TradingView 링크에서 확인할 수 있습니다.';
+    link.href = 'https://www.tradingview.com/chart/?symbol=' + encodeURIComponent(symbol);
+  };
+  $('symbolInput').value = symbol;
+  $('formFeedback').textContent = '';
+  container.append(view,credit,script);
+  $('workspaceChart').replaceChildren(container);
+}
+
+$('symbolForm').addEventListener('submit', event => {
+  event.preventDefault();
+  const symbol = $('symbolInput').value.trim().toUpperCase();
+  if (!/^[A-Z0-9_-]{2,24}:[A-Z0-9_.!/-]{1,32}$/.test(symbol)) {
+    $('formFeedback').textContent = '거래소:티커 형식으로 입력하세요. 종목명은 차트 왼쪽 상단의 종목 검색에서 찾을 수 있습니다.';
+    return;
+  }
+  showStock(symbol);
+});
+$('quick').addEventListener('click', event => {
+  const button = event.target.closest('button[data-symbol]');
+  if (button) showStock(button.dataset.symbol);
+});
+showStock('NASDAQ:NVDA');
+
+buildRows();
+bindGroup('filters','filter',value => { filter = value; render(); });
+bindGroup('periods','period',value => { period = value; loadChart(); });
+$('search').addEventListener('input', render);
+new ResizeObserver(draw).observe($('chart'));
+render();
+connect();
+refresh();
+refreshFX();
+loadChart();
+setInterval(refresh, 15000);
+setInterval(refreshFX, 3600000);
+setInterval(loadChart, 60000);
+</script>
+</body>
+</html>
