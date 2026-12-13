@@ -961,56 +961,85 @@ function storeKoreanHistory(key,result) {
   try { localStorage.setItem(koreanStorageKey,JSON.stringify(Object.fromEntries(koreanHistory))); } catch {}
 }
 
-function showKoreanHistory(view,result,frame,range) {
-  if (!view.isConnected || !result?.rows?.length) return false;
-  const recent = result.rows.at(-1);
-  const old = result.rows.at(-2);
-  if (frame === 'day') equitySummaries.set(activeStock,{price:recent[4],prev:old?.[4],high:recent[2],low:recent[3],stamp:recent[0]});
-  renderMainQuote();
-  const rows = frame === 'minute' ? aggregateMinutes(result.rows,chartGranularity === '1m' ? 1 : 5) : result.rows.slice(-krxLimits[range]);
-  if (rows.length < 2) return false;
-  paintMarketSeries(view,rows,frame,Boolean(result.stale));
-  return true;
+function fetchKoreanHistory(ticker,frame) {
+  const key=ticker+':'+frame;
+  const cached=koreanSeries.get(key);
+  if (cached?.expires>Date.now()) return cached.data;
+  const data=fetch('/api/krx-chart?'+new URLSearchParams({symbol:ticker,frame}),{signal:AbortSignal.timeout(24000)})
+    .then(response=>{
+      if (!response.ok) throw Error('Chart request failed');
+      return response.json();
+    }).then(result=>{
+      if (!result?.rows?.length) throw Error('Missing chart history');
+      storeKoreanHistory(key,result);
+      if (result.stale && koreanSeries.get(key)?.data===data) koreanSeries.delete(key);
+      return result;
+    }).catch(error=>{
+      if (koreanSeries.get(key)?.data===data) koreanSeries.delete(key);
+      throw error;
+    });
+  koreanSeries.set(key,{data,expires:Date.now()+60000});
+  return data;
+}
+
+function lastKoreanHistory(key) {
+  const candidates=[koreanHistory.get(key)?.rows,homeSeed.krx?.[key]].filter(rows=>rows?.length);
+  return candidates.length ? {rows:candidates.reduce((a,b)=>a.at(-1)[0]>=b.at(-1)[0]?a:b),stale:true} : null;
 }
 
 async function drawKoreanStock(symbol,view) {
-  const ticker = symbol.split(':')[1];
-  const range = stockRange;
-  const frame = range === '1D' ? 'minute' : 'day';
-  const key = ticker + ':' + frame;
-  const cache = koreanSeries.get(key);
-  const stored = koreanHistory.get(key);
-  if (!showKoreanHistory(view,stored && {...stored,stale:true},frame,range)) {
-    view.innerHTML = '<p class="kr-chart-message" role="status">국내 시세를 불러오는 중이에요.</p>';
-  }
-  const request = '/api/krx-chart?' + new URLSearchParams({symbol:ticker,frame});
-  const pending = cache && cache.expires > Date.now() ? cache : {
-    expires:Date.now()+60000,
-    data:fetch(request,{signal:AbortSignal.timeout(24000)}).then(response => {
-      if (!response.ok) throw new Error('Chart request failed');
-      return response.json();
-    })
-  };
-  koreanSeries.set(key,pending);
-  try {
-    if (frame === 'minute') {
-      json('/api/krx-chart?'+new URLSearchParams({symbol:ticker,frame:'day'})).then(payload => {
-        if (!view.isConnected) return;
-        const recent=payload.rows.at(-1), old=payload.rows.at(-2);
-        equitySummaries.set(symbol,{price:recent[4],prev:old?.[4],high:recent[2],low:recent[3],stamp:recent[0]});
-        renderEquitySummary(symbol);
-      }).catch(()=>{});
+  const ticker=symbol.split(':')[1],range=stockRange;
+  const intraday=range==='1D',size=chartGranularity==='1m'?1:5;
+  let daily=lastKoreanHistory(ticker+':day');
+  let minute=intraday?lastKoreanHistory(ticker+':minute'):null;
+  const today=dateStamp(Date.now()).slice(0,8);
+  const credit=view.parentElement.querySelector('.tradingview-widget-copyright a');
+  const formatDate=stamp=>stamp.slice(0,4)+'.'+stamp.slice(4,6)+'.'+stamp.slice(6,8);
+  function display() {
+    if (!view.isConnected) return true;
+    const dayRow=daily?.rows.at(-1);
+    const minuteDate=minute?.rows.at(-1)[0].slice(0,8);
+    const regular=minute?.rows.filter(row=>row[0].slice(0,8)===minuteDate && row[0].slice(8)>='0900' && row[0].slice(8)<='1530');
+    const bars=regular?.length?aggregateMinutes(regular,size):[];
+    const useMinutes=bars.length>=2 && (!dayRow || minuteDate>=dayRow[0]);
+    const dayCount=krxLimits[range]||5;
+    const rows=useMinutes?bars:daily?.rows.slice(-dayCount)||[];
+    if (!rows.length) return false;
+    const last=rows.at(-1),stamp=last[0].slice(0,8),priorSession=stamp<today;
+    const ended=useMinutes && regular.at(-1)[0].slice(8)==='1530';
+    const stale=Boolean(useMinutes?minute.stale:daily.stale);
+    const closingLabel=ended?'장마감':useMinutes?'최근 분봉':'일봉 기준';
+    const previous=useMinutes?null:daily.rows.at(-2)?.[4];
+    equitySummaries.set(symbol,{
+      price:last[4],prev:previous,
+      high:useMinutes?Math.max(...regular.map(row=>row[2])):last[2],
+      low:useMinutes?Math.min(...regular.map(row=>row[3])):last[3],
+      stamp:last[0],basis:formatDate(stamp)+' '+closingLabel+(stale?' · 저장 시세':'')
+    });
+    renderEquitySummary(symbol);
+    const resolution=useMinutes?size+'분봉':'일봉';
+    if (intraday) {
+      $('chartGranularityNote').textContent=formatDate(stamp)+' · '+(priorSession?'마지막 거래일 · ':'')+resolution;
     }
-    const result = await pending.data;
-    if (result.stale && koreanSeries.get(key) === pending) koreanSeries.delete(key);
-    const display = result.stale && stored?.rows?.at(-1)?.[0] > result.rows?.at(-1)?.[0]
-      ? {...stored,stale:true} : result;
-    storeKoreanHistory(key,display);
-    if (!view.isConnected || showKoreanHistory(view,display,frame,range)) return;
-  } catch {
-    if (koreanSeries.get(key) === pending) koreanSeries.delete(key);
+    credit.textContent='NAVER Pay 증권 · '+resolution+' · 한국시간';
+    paintMarketSeries(view,rows,useMinutes?'minute':'day',stale);
+    return true;
   }
-  if (!view.isConnected || showKoreanHistory(view,stored && {...stored,stale:true},frame,range)) return;
+
+  let displayed=display();
+  if (!displayed) view.innerHTML='<p class="kr-chart-message" role="status">국내 시세를 불러오는 중이에요.</p>';
+  const update=(frame,result)=>{
+    const current=frame==='minute'?minute:daily;
+    if (current?.rows.at(-1)[0]>result.rows.at(-1)[0]) return;
+    if (frame==='minute') minute=result;
+    else daily=result;
+    displayed=display()||displayed;
+  };
+  const tasks=[fetchKoreanHistory(ticker,'day').then(result=>update('day',result))];
+  if (intraday) tasks.push(fetchKoreanHistory(ticker,'minute').then(result=>update('minute',result)));
+  await Promise.allSettled(tasks);
+  if (!view.isConnected || displayed) return;
+  $('cryptoUpdated').textContent='시세 연결이 지연되고 있어요';
   const message = document.createElement('div');
   message.className = 'kr-chart-message';
   message.textContent = '국내 시세 연결이 지연되고 있어요. ';
@@ -1082,7 +1111,7 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       return Date.UTC(Number(stamp.slice(0,4)),Number(stamp.slice(4,6))-1,Number(stamp.slice(6,8)),Number(stamp.slice(8,10)),Number(stamp.slice(10,12)),Number(stamp.slice(12,14)));
     });
     const span = spacing.at(-1)-spacing[0];
-    const x = index => pointStart + (span > 0 ? (spacing[index]-spacing[0])/span : index/(rows.length-1))*pointWidth;
+    const x = index => pointStart + (span > 0 ? (spacing[index]-spacing[0])/span : index/Math.max(1,rows.length-1))*pointWidth;
     pointsX = rows.map((row,index) => x(index));
     const y = price => bottom - (price - low) / (high - low) * (bottom - top);
     ctx.font = '12px system-ui';
@@ -1095,8 +1124,8 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       ctx.fillText(label(asCurrency(price)),right + 7,line + 4);
     }
     const ticks = width < 470 ? 3 : 5;
-    for (let i = 0; i < ticks; i++) {
-      const index = Math.round(i * (rows.length - 1) / (ticks - 1));
+    for (let i = 0; i < Math.min(ticks,rows.length); i++) {
+      const index = Math.round(i * (rows.length - 1) / Math.max(1,Math.min(ticks,rows.length) - 1));
       const time = frame === 'day' || frame === 'multi' ? chartDate(rows[index][0]) : chartTime(rows[index][0]);
       ctx.fillText(time,Math.max(3,x(index)-14),height-8);
     }
@@ -1127,6 +1156,9 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
         ctx.fillStyle = trendFill(ctx,top,bottom,stroke); ctx.fill();
       }
       ctx.beginPath(); trace(); ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+      if (rows.length===1) {
+        ctx.beginPath(); ctx.arc(x(0),y(rows[0][4]),3,0,Math.PI*2); ctx.fillStyle=stroke; ctx.fill();
+      }
     }
     const [stamp,open,peak,trough,close] = rows[cursor];
     ctx.strokeStyle = palette['chart-cross']; ctx.setLineDash([3,4]);
@@ -1193,9 +1225,9 @@ function renderEquitySummary(symbol) {
   $('cryptoHigh').textContent = displayEquity(quote?.high,symbol);
   $('cryptoLow').textContent = displayEquity(quote?.low,symbol);
   const stamp = quote?.stamp;
-  $('cryptoUpdated').textContent = stamp
+  $('cryptoUpdated').textContent = quote?.basis || (stamp
     ? stamp.slice(4,6)+'/'+stamp.slice(6,8)+(stamp.length > 8 ? ' '+stamp.slice(8,10)+':'+stamp.slice(10,12) : '')+' 기준 · 한국시간'
-    : '시세를 불러오는 중이에요';
+    : '시세를 불러오는 중이에요');
 }
 
 function renderMainQuote() {

@@ -5,14 +5,17 @@ const sourceDir = process.argv[2] || '.';
 const outputDir = process.argv[3] || 'dist/server';
 const homeBackup = JSON.parse(readFileSync(join(sourceDir,'market-data','home-backup.json'),'utf8'));
 const newsBackup = JSON.parse(readFileSync(join(sourceDir,'market-data','news-backup.json'),'utf8'));
-const seed = JSON.stringify({calendar:homeBackup.calendar,overview:homeBackup.overview,news:newsBackup}).replace(/</g,'\\u003c');
+const backup = JSON.parse(readFileSync(join(sourceDir,'market-data','krx-backup.json'),'utf8'));
+const krxSeed = Object.fromEntries(Object.entries(backup).map(([key,rows])=>[
+  key,key.endsWith(':day')?rows.slice(-5):rows
+]));
+const seed = JSON.stringify({calendar:homeBackup.calendar,overview:homeBackup.overview,news:newsBackup,krx:krxSeed}).replace(/</g,'\\u003c');
 const html = readFileSync(join(sourceDir,'index.html'),'utf8')
   .replace('<script id="marketHomeSeed" type="application/json">{}</script>','<script id="marketHomeSeed" type="application/json">'+seed+'</script>');
 const compressed = Object.fromEntries(['kr','us'].map(region => [
   '/market-data/' + region + '.json.gz',
   readFileSync(join(sourceDir,'market-data',region + '.json.gz')).toString('base64')
 ]));
-const backup = JSON.parse(readFileSync(join(sourceDir,'market-data','krx-backup.json'),'utf8'));
 
 function candles(rows,frame) {
   const clean = rows.filter(row => /^\d{8}(\d{4})?$/.test(row[0]) && row[4] > 0)
