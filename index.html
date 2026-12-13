@@ -80,7 +80,7 @@ input::placeholder{color:var(--muted)}
 .empty{padding:15px 6px}.foot{margin-top:12px}
 @media(max-width:850px){.wrap{width:calc(100% - 32px)}.desk,.layout{grid-template-columns:1fr}.catalog{grid-row:1}.catalogList{min-height:68px;max-height:151px}.workspaceChart{height:405px}}
 @media(max-width:480px){.wrap{width:calc(100% - 24px)}main{padding-top:19px}.workbenchBar{padding:13px 11px}.chartModes button{font-size:12px;padding:5px 6px}.chartOptions{padding-inline:10px}.chartOptions .seg button{font-size:13px;padding:5px 7px}.workspaceChart{height:350px}.workspaceChart.detailed{height:460px}.chartControls{flex-wrap:wrap}}
-.kr-chart{height:calc(100% - 33px);touch-action:pan-y}.kr-chart-tooltip{min-height:29px;padding:4px 12px 2px;font-variant-numeric:tabular-nums}.kr-chart-message{padding:32px 18px;color:var(--muted)}
+.kr-chart{height:calc(100% - 33px);touch-action:pan-y}.kr-chart-tooltip{min-height:29px;padding:4px 12px 2px;font-variant-numeric:tabular-nums}.kr-chart-message{padding:32px 18px;color:var(--muted)}.kr-chart-message button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:var(--accent-soft);color:var(--accent)}
 </style>
 </head>
 <body>
@@ -707,36 +707,73 @@ function openFromCatalog(symbol) {
 const koreanSeries = new Map();
 const krxLimits = {'5D':5,'1M':22,'3M':66,'12M':252};
 
+const koreanStorageKey = 'marketview:recent-krx';
+function readKoreanHistory() {
+  try { return Object.entries(JSON.parse(localStorage.getItem(koreanStorageKey) || '{}')); }
+  catch { return []; }
+}
+const koreanHistory = new Map(readKoreanHistory());
+
+function storeKoreanHistory(key,result) {
+  if (result.stale) return;
+  koreanHistory.delete(key);
+  koreanHistory.set(key,result);
+  while (koreanHistory.size > 12) koreanHistory.delete(koreanHistory.keys().next().value);
+  try { localStorage.setItem(koreanStorageKey,JSON.stringify(Object.fromEntries(koreanHistory))); } catch {}
+}
+
+function showKoreanHistory(view,result,frame,range) {
+  if (!view.isConnected || !result?.rows?.length) return false;
+  const rows = frame === 'minute' ? aggregateMinutes(result.rows) : result.rows.slice(-krxLimits[range]);
+  if (rows.length < 2) return false;
+  paintKoreanStock(view,rows,frame,Boolean(result.stale));
+  return true;
+}
+
 async function drawKoreanStock(symbol,view) {
   const ticker = symbol.split(':')[1];
-  const frame = stockRange === '1D' ? 'minute' : 'day';
+  const range = stockRange;
+  const frame = range === '1D' ? 'minute' : 'day';
   const key = ticker + ':' + frame;
   const cache = koreanSeries.get(key);
-  view.innerHTML = '<p class="kr-chart-message" role="status">국내 시세를 불러오는 중이에요.</p>';
-  try {
-    const expires = Date.now() + 60000;
-    const data = cache && cache.expires > Date.now()
-      ? cache.data : json('/api/krx-chart?' + new URLSearchParams({symbol:ticker,frame}));
-    koreanSeries.set(key,{data,expires:cache?.expires > Date.now() ? cache.expires : expires});
-    const result = await data;
-    if (!view.isConnected) return;
-    const rows = frame === 'minute' ? aggregateMinutes(result.rows) : result.rows.slice(-krxLimits[stockRange]);
-    if (rows.length < 2) throw new Error('Missing chart history');
-    paintKoreanStock(view,rows,frame);
-  } catch {
-    koreanSeries.delete(key);
-    if (!view.isConnected) return;
-    const message = document.createElement('div');
-    message.className = 'kr-chart-message';
-    message.textContent = '이 종목의 차트 시세를 지금 불러올 수 없어요. ';
-    const link = document.createElement('a');
-    link.href = 'https://finance.naver.com/item/main.naver?code=' + encodeURIComponent(ticker);
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = '시세 원본 보기';
-    message.append(link);
-    view.replaceChildren(message);
+  const stored = koreanHistory.get(key);
+  if (!showKoreanHistory(view,stored && {...stored,stale:true},frame,range)) {
+    view.innerHTML = '<p class="kr-chart-message" role="status">국내 시세를 불러오는 중이에요.</p>';
   }
+  const request = '/api/krx-chart?' + new URLSearchParams({symbol:ticker,frame});
+  const pending = cache && cache.expires > Date.now() ? cache : {
+    expires:Date.now()+60000,
+    data:fetch(request,{signal:AbortSignal.timeout(24000)}).then(response => {
+      if (!response.ok) throw new Error('Chart request failed');
+      return response.json();
+    })
+  };
+  koreanSeries.set(key,pending);
+  try {
+    const result = await pending.data;
+    if (result.stale && koreanSeries.get(key) === pending) koreanSeries.delete(key);
+    const display = result.stale && stored?.rows?.at(-1)?.[0] > result.rows?.at(-1)?.[0]
+      ? {...stored,stale:true} : result;
+    storeKoreanHistory(key,display);
+    if (!view.isConnected || showKoreanHistory(view,display,frame,range)) return;
+  } catch {
+    if (koreanSeries.get(key) === pending) koreanSeries.delete(key);
+  }
+  if (!view.isConnected || showKoreanHistory(view,stored && {...stored,stale:true},frame,range)) return;
+  const message = document.createElement('div');
+  message.className = 'kr-chart-message';
+  message.textContent = '국내 시세 연결이 지연되고 있어요. ';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = '다시 불러오기';
+  retry.onclick = () => drawKoreanStock(symbol,view);
+  const link = document.createElement('a');
+  link.href = 'https://finance.naver.com/item/main.naver?code=' + encodeURIComponent(ticker);
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = '시세 원본 보기';
+  message.append(retry,' ',link);
+  view.replaceChildren(message);
 }
 
 function aggregateMinutes(rows) {
@@ -755,7 +792,7 @@ function aggregateMinutes(rows) {
   return [...buckets.values()];
 }
 
-function paintKoreanStock(view,rows,frame) {
+function paintKoreanStock(view,rows,frame,stale) {
   const type = stockStyle;
   const withVolume = chartMode === 'detail' && frame === 'day';
   const canvas = document.createElement('canvas');
@@ -839,7 +876,7 @@ function paintKoreanStock(view,rows,frame) {
     ctx.strokeStyle = '#77847f'; ctx.setLineDash([3,4]);
     ctx.beginPath(); ctx.moveTo(x(cursor),top); ctx.lineTo(x(cursor),bottom); ctx.stroke(); ctx.setLineDash([]);
     const dateAndTime = chartDate(stamp) + (frame === 'minute' ? ' ' + chartTime(stamp) : '');
-    tip.textContent = dateAndTime + ' · ' + label(asCurrency(close))
+    tip.textContent = (stale ? '저장된 시세 · ' : '') + dateAndTime + ' · ' + label(asCurrency(close))
       + (type === 'candle' ? ' · 시가 ' + label(asCurrency(open)) + ' · 고가 ' + label(asCurrency(peak)) + ' · 저가 ' + label(asCurrency(trough)) : '');
   }
   function setCursor(index) {
@@ -865,7 +902,7 @@ function showStock(symbol) {
   const detailed = chartMode === 'detail';
   updateStockHeading(symbol);
   $('chartTime').textContent = stockRange === '1D' ? '한국시간 · 시:분'
-    : stockRange === '5D' ? '한국시간 · 날짜와 시각' : '한국시간 · 월/일';
+    : stockRange === '5D' ? (symbol.startsWith('KRX:') ? '최근 5거래일 · 한국시간' : '한국시간 · 날짜와 시각') : '한국시간 · 월/일';
   renderCryptoQuotes();
   $('workspaceChart').classList.toggle('detailed',detailed);
   if (changed) {
