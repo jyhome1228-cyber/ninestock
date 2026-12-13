@@ -210,7 +210,7 @@ input::placeholder{color:var(--muted)}
         <section class="panel homePanel" aria-labelledby="overviewTitle">
           <div class="homePanelHead"><h2 id="overviewTitle">주요 시장 지표</h2><span class="small" id="overviewState">최근 값 불러오는 중</span></div>
           <div class="homeIndices" id="homeIndices"></div>
-          <p class="small homeNote">지수는 최근 일봉 기준 · 환율은 고시값</p>
+          <p class="small homeNote">지수는 거래일 기준 · 환율은 고시값</p>
         </section>
         <nav class="panel quickMarkets" aria-label="시장 바로가기">
           <a href="#korea">국내 주식</a><a href="#overseas">미국 주식</a><a href="#crypto">가상화폐</a><a href="#overnight">장외 참고가</a>
@@ -228,7 +228,7 @@ input::placeholder{color:var(--muted)}
       </div>
       <aside class="panel homePanel homeWatch" aria-labelledby="homeWatchTitle">
         <div class="homePanelHead"><h2 id="homeWatchTitle">관심 종목</h2><button type="button" id="homeOnlyWatch" aria-pressed="false">관심만</button></div>
-        <p class="small homeNote">장외 참고가 · 24시간 전 대비</p>
+        <p class="small homeNote" id="homeWatchBasis">장외 참고가 · 24시간 전 대비</p>
         <div id="homeWatchRows"></div>
         <p class="small homeNote" id="homeWatchState">별표로 관심 종목을 저장할 수 있어요.</p>
       </aside>
@@ -380,6 +380,7 @@ input::placeholder{color:var(--muted)}
   </section>
 </main>
 <script id="marketHomeSeed" type="application/json">{}</script>
+<script id="homeCloseSeed" type="application/json">{"overview":{"kospi":[["20261120",4869.96],["20261123",4708.54],["20261124",5006.03],["20261125",4697.51],["20261126",4711.21],["20261127",4915.68],["20261130",5221.17],["20261201",5284.58],["20261202",5348.86],["20261203",5518.27],["20261204",5241.55],["20261207",5223.94],["20261208",5328.41],["20261209",5260.88],["20261210",5351.09],["20261211",5064.32]],"sp500":[["20261119",7175.83],["20261120",6910.39],["20261123",7237.17],["20261124",7201.09],["20261125",7182.78],["20261127",7297.49],["20261130",7344.73],["20261201",7404.2],["20261202",7401.26],["20261203",7405.98],["20261204",7297.07],["20261207",7222.54],["20261208",7257.08],["20261209",7258.07],["20261210",7046.57],["20261211",7066.17]],"nasdaq":[["20261119",26517.052],["20261120",25028.982],["20261123",26746.096],["20261124",26214.168],["20261125",26046.897],["20261127",26726.388],["20261130",27065.432],["20261201",27523.768],["20261202",27367.556],["20261203",27610.993],["20261204",26895.387],["20261207",26454.184],["20261208",26691.377],["20261209",26852.439],["20261210",25980.116],["20261211",26312.846]]},"closes":{"SAMSUNGUSDT":{"date":"20261211","price":175900,"prev":186900,"points":[178200,177700,178600,177300,176900,176800,176500,177000,176900,177600,177300,177000,176700,175900]},"SKHYNIXUSDT":{"date":"20261211","price":1165000,"prev":1268000,"points":[1189000,1182000,1188000,1184000,1179000,1177000,1174000,1184000,1174000,1180000,1176000,1171000,1171000,1165000]},"NVDAUSDT":{"date":"20261211","price":127.53,"prev":125.57,"points":[151.72,150.57,138.81,130.87,129.86,132.82,125.57,127.53]},"AVGOUSDT":{"date":"20261211","price":350.8,"prev":322.66,"points":[340.36,344.08,317.18,310.22,312.04,316.37,322.66,350.8]},"SOXLUSDT":{"date":"20261211","price":33.73,"prev":30.56,"points":[42.1,47.62,38.2,33.36,32.65,36.05,30.56,33.73]}}}</script>
 <script>
 function chartPalette() {
   const css = getComputedStyle(document.documentElement);
@@ -964,11 +965,18 @@ function storeKoreanHistory(key,result) {
   try { localStorage.setItem(koreanStorageKey,JSON.stringify(Object.fromEntries(koreanHistory))); } catch {}
 }
 
+function marketPriceUrl(path) {
+  const base=location.hostname.endsWith('.github.io')
+    ? 'https://marketview-stock-chart.jyhome1228.chatgpt.site'
+    : location.origin;
+  return base+path;
+}
+
 function fetchKoreanHistory(ticker,frame) {
   const key=ticker+':'+frame;
   const cached=koreanSeries.get(key);
   if (cached?.expires>Date.now()) return cached.data;
-  const data=fetch('/api/krx-chart?'+new URLSearchParams({symbol:ticker,frame}),{signal:AbortSignal.timeout(24000)})
+  const data=fetch(marketPriceUrl('/api/krx-chart?'+new URLSearchParams({symbol:ticker,frame})),{signal:AbortSignal.timeout(24000)})
     .then(response=>{
       if (!response.ok) throw Error('Chart request failed');
       return response.json();
@@ -1249,7 +1257,7 @@ async function fetchUsChart(symbol,range) {
   const key = symbol+':'+range;
   const existing = marketChartRequests.get(key);
   if (existing?.expires > Date.now()) return existing.data;
-  const data = fetch('/api/us-chart?'+new URLSearchParams({venue,symbol:ticker,range}),{signal:AbortSignal.timeout(22000)}).then(response=>{
+  const data = fetch(marketPriceUrl('/api/us-chart?'+new URLSearchParams({venue,symbol:ticker,range})),{signal:AbortSignal.timeout(22000)}).then(response=>{
     if (!response.ok) throw Error('Foreign chart request failed');
     return response.json();
   });
@@ -1637,7 +1645,77 @@ const homeIndexSpec = [
   ['kospi','코스피'],['sp500','S&P 500'],['nasdaq','나스닥 100'],['fx','원·달러 환율']
 ];
 const indexViews = new Map(), watchViews = new Map(), homeTrends=new Map();
-let homeIndexState=Object.fromEntries(Object.entries(homeSeed.overview||{}).map(([key,series])=>[key,{series,stale:true}]));
+const homeCloseSeed = JSON.parse($('homeCloseSeed').textContent);
+const homeIndexState = {};
+const homeCloseQuotes = {...homeCloseSeed.closes};
+const homePriceStorage = 'tickberry:last-home-prices';
+const homeStockSymbols = {NVDA:'NASDAQ:NVDA',AVGO:'NASDAQ:AVGO',SOXL:'AMEX:SOXL','005930':'KRX:005930','000660':'KRX:000660'};
+const newYorkMarketClock = new Intl.DateTimeFormat('en-CA',{
+  timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+});
+const tradingDayOfWeek = stamp => new Date(Date.UTC(+stamp.slice(0,4),+stamp.slice(4,6)-1,+stamp.slice(6,8))).getUTCDay();
+const shortTradingDate = stamp => Number(stamp.slice(4,6))+'/'+Number(stamp.slice(6,8));
+
+function weekendState(now=Date.now()) {
+  const seoulDay=tradingDayOfWeek(dateStamp(now));
+  const nyStamp=newYorkMarketClock.formatToParts(now).filter(part=>part.type!=='literal').map(part=>part.value).join('');
+  const nyDay=tradingDayOfWeek(nyStamp);
+  return {
+    kr:seoulDay===0||seoulDay===6,
+    us:nyDay===0||nyDay===6||(nyDay===5&&seoulDay===6&&nyStamp.slice(8)>='1600')
+  };
+}
+
+function indexMarketSeries(key,weekend) {
+  const series=homeIndexState[key]?.series||[];
+  if (!(key==='kospi'?weekend.kr:weekend.us)) return series;
+  const now=Date.now();
+  const marketDate=key==='kospi'?dateStamp(now).slice(0,8)
+    :newYorkMarketClock.formatToParts(now).filter(part=>part.type!=='literal').map(part=>part.value).join('').slice(0,8);
+  return series.filter(([stamp])=>stamp<=marketDate&&[1,2,3,4,5].includes(tradingDayOfWeek(stamp)));
+}
+
+function rememberHomeIndex(key,entry,stale=entry.stale) {
+  if (!['kospi','sp500','nasdaq'].includes(key)||!Array.isArray(entry?.series)) return;
+  const rows=entry.series.filter(row=>Array.isArray(row)&&/^\d{8}$/.test(row[0])&&valid(row[1]));
+  const series=[...new Map(rows).entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-16);
+  const current=homeIndexState[key]?.series||[];
+  if (series.length && (series.at(-1)[0]>(current.at(-1)?.[0]||'')
+      || series.at(-1)[0]===current.at(-1)?.[0] && (!stale||homeIndexState[key].stale))) {
+    homeIndexState[key]={series,stale:Boolean(stale)};
+  }
+}
+
+for (const [key,series] of Object.entries(homeCloseSeed.overview)) rememberHomeIndex(key,{series},true);
+for (const [key,series] of Object.entries(homeSeed.overview||{})) rememberHomeIndex(key,{series},true);
+try {
+  const saved=JSON.parse(localStorage.getItem(homePriceStorage)||'{}');
+  for (const [key,entry] of Object.entries(saved.indices||{})) rememberHomeIndex(key,entry,true);
+  for (const [key,entry] of Object.entries(saved.closes||{})) {
+    if (Object.hasOwn(homeCloseQuotes,key)&&/^\d{8}$/.test(entry?.date)&&valid(entry.price)&&Array.isArray(entry.points)
+        && entry.date>=homeCloseQuotes[key].date) homeCloseQuotes[key]=entry;
+  }
+} catch {}
+
+function saveHomePrices() {
+  try {localStorage.setItem(homePriceStorage,JSON.stringify({indices:homeIndexState,closes:homeCloseQuotes}));} catch {}
+}
+
+async function loadWeekendClose(asset) {
+  const korean=asset.region==='kr';
+  const payload=korean?await fetchKoreanHistory(asset.ticker,'minute'):await fetchUsChart(homeStockSymbols[asset.ticker],'5D');
+  const rows=payload.rows||[];
+  const sessions=rows.filter(row=>korean?row[0].slice(8)==='1530':/^\d{8}$/.test(row[0]));
+  const last=sessions.at(-1);
+  if (!last||!valid(last[4])) return;
+  const date=last[0].slice(0,8),prior=homeCloseQuotes[asset.symbol];
+  if (prior?.date>date) return;
+  const points=korean?rows.filter(row=>row[0].slice(0,8)===date&&row[0].slice(8)>='0900'&&row[0].slice(8)<='1530')
+    .filter((_,index)=>index%30===0).map(row=>row[4]).concat(last[4]):sessions.slice(-8).map(row=>row[4]);
+  homeCloseQuotes[asset.symbol]={date,price:last[4],prev:sessions.at(-2)?.[4]||(prior?.date===date?prior.prev:null),points};
+  renderHomeWatch();
+}
+
 let homeDashboardFetch=0, homeDashboardBusy=false, homeFavoritesOnly=false;
 
 function smallChart(canvas,values,move) {
@@ -1672,11 +1750,10 @@ function buildDashboard() {
     $('homeIndices').append(box);
     indexViews.set(key,{value,info,canvas});
   }
-  const stockSymbols={NVDA:'NASDAQ:NVDA',AVGO:'NASDAQ:AVGO',SOXL:'AMEX:SOXL','005930':'KRX:005930','000660':'KRX:000660'};
   for (const asset of [...assets].sort((a,b)=>a.region===b.region?0:a.region==='kr'?-1:1)) {
     const row=element('div','homeWatchRow');
     const link=element('a','homeWatchLink');
-    link.href=(asset.region==='kr'?'#korea/':'#overseas/')+encodeURIComponent(stockSymbols[asset.ticker]);
+    link.href=(asset.region==='kr'?'#korea/':'#overseas/')+encodeURIComponent(homeStockSymbols[asset.ticker]);
     const name=element('div','homeWatchName');
     name.append(element('strong','',asset.name),element('span','small',asset.ticker));
     const canvas=element('canvas','homeWatchSpark');
@@ -1696,7 +1773,7 @@ function buildDashboard() {
     };
     row.append(link,favorite);
     $('homeWatchRows').append(row);
-    watchViews.set(asset.symbol,{row,canvas,price,change,favorite});
+    watchViews.set(asset.symbol,{asset,row,canvas,price,change,favorite});
   }
   $('homeOnlyWatch').onclick=()=>{
     homeFavoritesOnly=!homeFavoritesOnly;
@@ -1711,6 +1788,7 @@ function renderHomeIndices() {
   if ($('homeHub').hidden) return;
   $('dashboardClock').textContent=displayDate(Date.now())+' · 한국시간';
   let missing=0;
+  const weekend=weekendState();
   for (const [key,{value,info,canvas}] of indexViews) {
     if (key==='fx') {
       value.textContent=valid(fx?.rate)?decimal.format(fx.rate)+'원':'—';
@@ -1719,37 +1797,41 @@ function renderHomeIndices() {
       continue;
     }
     const item=homeIndexState[key];
-    const series=item?.series || [];
+    const series=indexMarketSeries(key,weekend);
     const recent=series.at(-1), previous=series.at(-2);
     value.textContent=recent?decimal.format(recent[1]):'—';
     const move=percent(recent?.[1],previous?.[1]);
     info.replaceChildren(recent
-      ? recent[0].slice(4,6)+'/'+recent[0].slice(6,8)+' · '
+      ? shortTradingDate(recent[0])+((key==='kospi'?weekend.kr:weekend.us)?' 종가 · ':' · ')
       : '지수 시세 확인 중');
     if (recent) info.append(element('span',color(move),signed(move)),item.stale?' · 저장값':'');
     if (!recent) missing++;
     smallChart(canvas,series.map(row=>row[1]),move);
   }
-  $('overviewState').textContent=missing?'일부 시세 확인 중':'최근 기준';
+  $('overviewState').textContent=missing?'일부 시세 확인 중':weekend.kr||weekend.us?'최근 거래일 시세':'최근 기준';
 }
 
 function renderHomeWatch() {
   if ($('homeHub').hidden) return;
   let visible=0;
-  for (const [symbol,{row,canvas,price,change,favorite}] of watchViews) {
+  const weekend=weekendState();
+  $('homeWatchBasis').textContent=weekend.kr&&weekend.us?'최근 거래일 종가 · 전 거래일 대비':
+    weekend.kr||weekend.us?'휴장 시장은 최근 거래일 종가':'장외 참고가 · 24시간 전 대비';
+  for (const [symbol,{asset,row,canvas,price,change,favorite}] of watchViews) {
     const saved=watch.has(symbol);
     row.hidden=homeFavoritesOnly&&!saved;
     if (row.hidden) continue;
     visible++;
-    const current=quoteMap.get(symbol);
-    price.textContent=format(current?.price);
-    const move=percent(current?.price,reference.get(symbol)?.price);
-    change.textContent=signed(move);
+    const closed=weekend[asset.region];
+    const current=closed?homeCloseQuotes[symbol]:quoteMap.get(symbol);
+    price.textContent=closed?displayEquity(current?.price,homeStockSymbols[asset.ticker]):format(current?.price);
+    const move=percent(current?.price,closed?current?.prev:reference.get(symbol)?.price);
+    change.textContent=closed&&current?.date?shortTradingDate(current.date)+' · '+signed(move):signed(move);
     change.className='small '+color(move);
     favorite.textContent=saved?'★':'☆';
     favorite.setAttribute('aria-pressed',String(saved));
     const points=homeTrends.get(symbol)||[];
-    smallChart(canvas,current&&points.length?[...points,current.price]:points,move);
+    smallChart(canvas,closed?current?.points||[]:current&&points.length?[...points,current.price]:points,move);
   }
   $('homeWatchState').textContent=visible?'별표로 관심 종목을 저장해요.':'관심 종목이 없어요. ‘관심만’을 끄고 종목에 별표를 눌러보세요.';
 }
@@ -1759,15 +1841,17 @@ async function loadHomeDashboard() {
   homeDashboardBusy=true;
   homeDashboardFetch=Date.now();
   renderHomeIndices();
+  const weekend=weekendState();
   const tasks=[
-    fetch('/api/market-overview',{signal:AbortSignal.timeout(20000)}).then(response=>{
+    fetch(marketPriceUrl('/api/market-overview'),{signal:AbortSignal.timeout(20000)}).then(response=>{
       if (!response.ok) throw Error('Missing indices');
       return response.json();
     }).then(result=>{
-      for (const [key,entry] of Object.entries(result.indices)) if (entry.series?.length) homeIndexState[key]={...entry,stale:entry.stale||result.stale};
+      for (const [key,entry] of Object.entries(result.indices||{})) rememberHomeIndex(key,entry,entry.stale||result.stale);
       renderHomeIndices();
     }),
-    ...assets.map(async asset=>{
+    ...($('homeHub').hidden?[]:assets).map(async asset=>{
+      if (weekend[asset.region]) return loadWeekendClose(asset);
       const url=api+'/markPriceKlines?'+new URLSearchParams({symbol:asset.symbol,interval:'1h',limit:'24'});
       const series=await json(url);
       if (Array.isArray(series)) {
@@ -1777,6 +1861,7 @@ async function loadHomeDashboard() {
     })
   ];
   await Promise.allSettled(tasks);
+  saveHomePrices();
   homeDashboardBusy=false;
 }
 
@@ -1922,7 +2007,7 @@ function renderFeedMarkets() {
       meta.textContent=feedBitcoin?'24시간 ':'시세 확인 중';
       if (feedBitcoin) meta.append(element('span',color(move),signed(move)));
     } else {
-      const index=homeIndexState[key],series=index?.series||[];
+      const index=homeIndexState[key],series=indexMarketSeries(key,weekendState());
       const last=series.at(-1);
       value.textContent=last?decimal.format(last[1]):'—';
       const move=percent(last?.[1],series.at(-2)?.[1]);

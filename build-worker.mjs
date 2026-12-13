@@ -456,6 +456,15 @@ async function handler(request,env,ctx) {
   }
 }
 
+async function serveMarketSite(request,env,ctx) {
+  const response=await handler(request,env,ctx);
+  const path=new URL(request.url).pathname;
+  if (!['/api/market-overview','/api/krx-chart','/api/us-chart'].includes(path)) return response;
+  const headers=new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin','*');
+  return new Response(response.body,{status:response.status,headers});
+}
+
 mkdirSync(outputDir,{recursive:true});
 writeFileSync(join(outputDir,'index.js'), [
   'const html=' + JSON.stringify(html) + ';',
@@ -466,5 +475,6 @@ writeFileSync(join(outputDir,'index.js'), [
   'const newsSources=' + JSON.stringify(newsSources) + ';',
   'const newsBackup=' + JSON.stringify(newsBackup) + ';',
   parseMarketNews.toString(), uniqueMarketNews.toString(), marketNews.toString(),
-  'export default {fetch:' + handler.toString() + '};'
+  handler.toString(), serveMarketSite.toString(),
+  'export default {fetch:serveMarketSite};'
 ].join('\n'));
