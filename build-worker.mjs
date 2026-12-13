@@ -103,8 +103,68 @@ async function foreignChart(url) {
   }
 }
 
+async function upcomingEarnings(now) {
+  const groups = {
+    korea:{
+      region:'KR',floor:1e12,zone:'Asia/Seoul',
+      names:{'005930':'삼성전자','000660':'SK하이닉스','005380':'현대차','000270':'기아','373220':'LG에너지솔루션','207940':'삼성바이오로직스','035420':'NAVER','035720':'카카오','068270':'셀트리온','005490':'POSCO홀딩스','006400':'삼성SDI','051910':'LG화학','105560':'KB금융','055550':'신한지주','012330':'현대모비스','009150':'삼성전기','329180':'HD현대중공업','042660':'한화오션','012450':'한화에어로스페이스','034020':'두산에너빌리티','028260':'삼성물산','259960':'크래프톤','036570':'엔씨소프트','323410':'카카오뱅크','066570':'LG전자','017670':'SK텔레콤','030200':'KT','051900':'LG생활건강','090430':'아모레퍼시픽','010130':'고려아연','402340':'SK스퀘어','015760':'한국전력'}
+    },
+    america:{
+      region:'US',floor:5e9,zone:'America/New_York',
+      names:{'NASDAQ:NVDA':'엔비디아','NASDAQ:AAPL':'애플','NASDAQ:MSFT':'마이크로소프트','NASDAQ:GOOGL':'알파벳','NASDAQ:AMZN':'아마존','NASDAQ:META':'메타','NASDAQ:TSLA':'테슬라','NASDAQ:AVGO':'브로드컴','NASDAQ:AMD':'AMD','NASDAQ:MU':'마이크론','NYSE:ORCL':'오라클','NYSE:NKE':'나이키','NYSE:JPM':'JP모건','NYSE:GS':'골드만삭스','NYSE:V':'비자','NYSE:MA':'마스터카드','NYSE:WMT':'월마트','NASDAQ:COST':'코스트코','NASDAQ:NFLX':'넷플릭스','NYSE:DIS':'디즈니','NYSE:LLY':'일라이 릴리','NYSE:UNH':'유나이티드헬스','NASDAQ:PLTR':'팔란티어','NYSE:CRM':'세일즈포스','NYSE:IBM':'IBM','NASDAQ:ADBE':'어도비','NASDAQ:AMAT':'어플라이드 머티어리얼즈','NASDAQ:QCOM':'퀄컴','NASDAQ:INTC':'인텔','NYSE:FDX':'페덱스','NYSE:ACN':'액센츄어','NYSE:CAT':'캐터필러','NYSE:GE':'GE 에어로스페이스','NYSE:KO':'코카콜라','NASDAQ:PEP':'펩시코','NYSE:UBER':'우버','NASDAQ:COIN':'코인베이스'}
+    }
+  };
+  const day=86400000;
+  const start=Math.floor((now-2*day)/1000), end=Math.floor((now+23*day)/1000);
+  const search=async (market,payload)=>{
+    const response=await fetch('https://scanner.tradingview.com/'+market+'/scan',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error('Earnings calendar unavailable');
+    const data=await response.json();
+    if (!Array.isArray(data.data)) throw new Error('Invalid earnings data');
+    return data.data;
+  };
+  return Promise.all(Object.entries(groups).map(async ([market,group])=>{
+    const columns=['name','description','market_cap_basic','earnings_release_next_date'];
+    const tickers=Object.keys(group.names).map(ticker=>market==='korea'?'KRX:'+ticker:ticker);
+    const soon=[
+      {left:'earnings_release_next_date',operation:'in_range',right:[start,end]},
+      {left:'market_cap_basic',operation:'greater',right:group.floor},
+      {left:'type',operation:'equal',right:'stock'}
+    ];
+    const results=await Promise.allSettled([
+      search(market,{symbols:{tickers,query:{types:[]}},columns,range:[0,tickers.length]}),
+      search(market,{filter:soon,columns,sort:{sortBy:'market_cap_basic',sortOrder:'desc'},range:[0,35]})
+    ]);
+    const timeFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:group.zone,year:'numeric',month:'2-digit',day:'2-digit'});
+    const records=new Map();
+    for (const result of results) {
+      if (result.status!=='fulfilled') continue;
+      for (const row of result.value) {
+        const id=row.s;
+        if (!/^[A-Z0-9_.:-]+$/.test(id || '') || !Array.isArray(row.d)) continue;
+        const [ticker,description,cap,stamp]=row.d;
+        if (!Number.isFinite(stamp) || stamp*1000<now-2*day || stamp*1000>now+122*day) continue;
+        const name=group.names[market==='korea'?ticker:id];
+        if (!name && /\bPfd\b|Depositary|Warrant|Acquisition/i.test(description||'')) continue;
+        const date=timeFormat.format(stamp*1000);
+        const time=Date.parse(date+'T12:00:00+09:00');
+        if (!Number.isFinite(time)) continue;
+        records.set(id,{
+          time,kind:'실적',title:(name || description || ticker)+' 실적 예정',detail:'시장 캘린더에 표시된 현지 예정일이에요. 회사 공지에서 확정 일정과 발표 시각을 확인할 수 있어요.',
+          source:'TradingView 일정',link:'https://www.tradingview.com/symbols/'+encodeURIComponent(id.replace(':','-'))+'/',
+          priority:name ? 3 : 2,symbol:id,ticker,market:group.region,dateOnly:true,marketCap:Number(cap)||0
+        });
+      }
+    }
+    return {id:group.region==='KR'?'earnings-kr':'earnings-us',status:results.every(x=>x.status==='fulfilled')?'current':results.some(x=>x.status==='fulfilled')?'partial':'unavailable',rows:[...records.values()]};
+  }));
+}
+
 async function marketCalendar() {
   const date = Date.now();
+  const earningsTask = upcomingEarnings(date);
   const day = 86400000;
   const kstDay = Math.floor((date+9*3600000)/day)*day-9*3600000;
   const lower = kstDay-7*day, upper = kstDay+22*day;
@@ -165,7 +225,12 @@ async function marketCalendar() {
     ['2026-12-18T06:15:00+09:00','나이키 실적 발표','분기 매출과 이익률, 다음 분기 전망을 확인할 수 있어요.','나이키 IR','https://investors.nike.com/news-events/press-releases/detail/580/nike-inc-announces-second-quarter-fiscal-2027-earnings-and-conference-call'],
     ['2026-12-18T06:30:00+09:00','마이크론 실적 설명회','현지 12월 17일 열리는 기업 실적 설명회 일정이에요. 메모리 사업과 다음 분기 전망을 확인할 수 있어요.','마이크론 IR','https://investors.micron.com/news/press-release/2026/Micron-Technology-to-Report-Fiscal-First-Quarter-Results-on-December-17-2026/']
   ];
-  for (const [time,...entry] of companies) add(Date.parse(time),'실적',...entry,5);
+  for (const [index,[time,...entry]] of companies.entries()) {
+    const utc=Date.parse(time);
+    add(utc,'실적',...entry,5);
+    const official=rows.get(entry[0]+'|'+utc);
+    if (official) Object.assign(official,{symbol:index===0?'NYSE:NKE':'NASDAQ:MU',ticker:index===0?'NKE':'MU',market:'US',confirmed:true});
+  }
   add(Date.parse('2026-12-16T22:30:00+09:00'),'경제지표','미국 소매판매','미국 소비 지출이 얼마나 늘거나 줄었는지 볼 수 있어요.','미국 인구조사국','https://www.census.gov/retail/release_schedule.html',5);
   const providers = [
     ['bls',bls,raw=>readIcs(raw,'bls')],['bea',bea,raw=>readIcs(raw,'bea')],['bok',bok,readBok]
@@ -192,9 +257,16 @@ async function marketCalendar() {
   if (feeds.some(feed => feed.id==='bok' && feed.status==='unavailable')) {
     add(Date.parse('2026-12-15T06:00:00+09:00'),'경제지표','2026년 11월 수출입물가지수 및 무역지수(잠정)','수입·수출 가격의 변화를 확인해요.',labels.bok,bok,4);
   }
+  const marketFeeds = await earningsTask;
+  const confirmed = [...rows.values()].filter(row=>row.kind==='실적');
+  const marketSchedules = marketFeeds.flatMap(feed=>feed.rows).filter(event=>
+    !confirmed.some(known=>known.symbol===event.symbol && Math.abs(known.time-event.time)<3*day));
+  const earnings = [...confirmed,...marketSchedules].sort((a,b)=>a.time-b.time || b.priority-a.priority || (b.marketCap||0)-(a.marketCap||0));
+  for (const entry of marketSchedules) if (entry.time>=lower && entry.time<upper) rows.set(entry.symbol+'|'+entry.time,entry);
   const sorted = [...rows.values()].sort((a,b)=>a.time-b.time || b.priority-a.priority);
-  return Response.json({events:sorted,feeds,updatedAt:date},{
-    headers:{'Cache-Control':feeds.every(feed=>feed.status==='current')?'public, max-age=180, s-maxage=300':'public, max-age=60'}
+  const allFeeds=[...feeds,...marketFeeds.map(({id,status})=>({id,status}))];
+  return Response.json({events:sorted,earnings,feeds:allFeeds,updatedAt:date},{
+    headers:{'Cache-Control':allFeeds.every(feed=>feed.status==='current')?'public, max-age=300, s-maxage=900':'public, max-age=90'}
   });
 }
 
@@ -209,7 +281,15 @@ async function handler(request,env,ctx) {
       headers:{'Content-Type':'application/gzip','Cache-Control':'public, max-age=3600'}
     });
   }
-  if (url.pathname === '/api/market-calendar') return marketCalendar();
+  if (url.pathname === '/api/market-calendar') {
+    const key = new Request(new URL('/api/market-calendar',url));
+    const edge = globalThis.caches?.default;
+    const stored = await edge?.match(key).catch(()=>null);
+    if (stored) return stored;
+    const fresh = await marketCalendar();
+    if (ctx && edge) ctx.waitUntil(edge.put(key,fresh.clone()).catch(()=>{}));
+    return fresh;
+  }
   if (url.pathname === '/api/us-chart') return foreignChart(url);
   if (url.pathname !== '/api/krx-chart') return new Response('Not found',{status:404});
 
@@ -246,6 +326,6 @@ writeFileSync(join(outputDir,'index.js'), [
   'const html=' + JSON.stringify(html) + ';',
   'const compressed=' + JSON.stringify(compressed) + ';',
   'const backup=' + JSON.stringify(backup) + ';',
-  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(), marketCalendar.toString(),
+  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(), upcomingEarnings.toString(), marketCalendar.toString(),
   'export default {fetch:' + handler.toString() + '};'
 ].join('\n'));
