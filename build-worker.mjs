@@ -3,7 +3,10 @@ import { join } from 'node:path';
 
 const sourceDir = process.argv[2] || '.';
 const outputDir = process.argv[3] || 'dist/server';
-const html = readFileSync(join(sourceDir,'index.html'),'utf8');
+const homeBackup = JSON.parse(readFileSync(join(sourceDir,'market-data','home-backup.json'),'utf8'));
+const seed = JSON.stringify({calendar:homeBackup.calendar,overview:homeBackup.overview}).replace(/</g,'\\u003c');
+const html = readFileSync(join(sourceDir,'index.html'),'utf8')
+  .replace('<script id="marketHomeSeed" type="application/json">{}</script>','<script id="marketHomeSeed" type="application/json">'+seed+'</script>');
 const compressed = Object.fromEntries(['kr','us'].map(region => [
   '/market-data/' + region + '.json.gz',
   readFileSync(join(sourceDir,'market-data',region + '.json.gz')).toString('base64')
@@ -99,7 +102,9 @@ async function foreignChart(url) {
         ? {price:latest[4],prev:previous[4],high:latest[2],low:latest[3],stamp:latest[0]} : null;
     return Response.json({rows,summary},{headers:{'Cache-Control':'public, max-age=35, s-maxage=45'}});
   } catch {
-    return Response.json({error:'Foreign chart unavailable'},{status:502});
+    const snapshot = homeBackup.equities[venue+':'+symbol+':'+period];
+    return snapshot ? Response.json({...snapshot,stale:true},{headers:{'Cache-Control':'no-store'}})
+      : Response.json({error:'Foreign chart unavailable'},{status:502});
   }
 }
 
@@ -277,6 +282,54 @@ async function marketCalendar() {
   });
 }
 
+async function marketOverview() {
+  const symbols = [
+    ['kospi','domestic','KOSPI'],
+    ['sp500','foreign','.INX'],
+    ['nasdaq','foreign','.NDX']
+  ];
+  const parts = await Promise.all(symbols.map(async ([key,market,code])=>{
+    try {
+      const source='https://api.stock.naver.com/chart/'+market+'/index/'+code+'?periodType=dayCandle';
+      const response=await fetch(source,{signal:AbortSignal.timeout(8000),cf:{cacheEverything:true,cacheTtl:180}});
+      if (!response.ok) throw new Error('Index unavailable');
+      const data=await response.json();
+      const series=data.priceInfos.map(row=>[row.localDate,Number(row.closePrice)]).filter(row=>/^\d{8}$/.test(row[0])&&row[1]>0).slice(-16);
+      return [key,{series:series.length>1?series:homeBackup.overview[key],stale:series.length<2}];
+    } catch {
+      return [key,{series:homeBackup.overview[key],stale:true}];
+    }
+  }));
+  const any = parts.some(([,entry])=>entry.series?.length);
+  return Response.json({indices:Object.fromEntries(parts)},{status:any?200:502,headers:{'Cache-Control':'public, max-age=120'}});
+}
+
+async function cachedMarket(requestUrl,storagePath,producer,freshFor,ctx,usable=()=>true) {
+  const edge=globalThis.caches?.default;
+  const key=new Request(new URL(storagePath,requestUrl));
+  const cached=await edge?.match(key).catch(()=>null);
+  const saved=await cached?.json().catch(()=>null);
+  if (saved && Date.now()-saved.time<freshFor) {
+    return Response.json(saved.data,{headers:{'Cache-Control':'public, max-age=45'}});
+  }
+  try {
+    const response=await producer();
+    if (!response.ok) throw Error('Market source unavailable');
+    const data=await response.json();
+    if (!usable(data) && saved) {
+      return Response.json({...saved.data,stale:true},{headers:{'Cache-Control':'no-store'}});
+    }
+    if (edge && ctx && usable(data) && !data.stale) {
+      const storage=Response.json({time:Date.now(),data},{headers:{'Cache-Control':'public, max-age=172800'}});
+      ctx.waitUntil(edge.put(key,storage).catch(()=>{}));
+    }
+    return Response.json(data,{headers:{'Cache-Control':data.stale?'no-store':'public, max-age=60'}});
+  } catch {
+    if (saved) return Response.json({...saved.data,stale:true},{headers:{'Cache-Control':'no-store'}});
+    return Response.json({error:'Market source unavailable'},{status:502});
+  }
+}
+
 async function handler(request,env,ctx) {
   const url = new URL(request.url);
   if (request.method !== 'GET') return new Response(null,{status:405,headers:{Allow:'GET'}});
@@ -289,15 +342,20 @@ async function handler(request,env,ctx) {
     });
   }
   if (url.pathname === '/api/market-calendar') {
-    const key = new Request(new URL('/api/market-calendar',url));
-    const edge = globalThis.caches?.default;
-    const stored = await edge?.match(key).catch(()=>null);
-    if (stored) return stored;
-    const fresh = await marketCalendar();
-    if (ctx && edge) ctx.waitUntil(edge.put(key,fresh.clone()).catch(()=>{}));
-    return fresh;
+    return cachedMarket(url,'/internal-cache/calendar',marketCalendar,600000,ctx,
+      data=>data.feeds?.some(feed=>feed.status==='current'));
   }
-  if (url.pathname === '/api/us-chart') return foreignChart(url);
+  if (url.pathname === '/api/market-overview') {
+    return cachedMarket(url,'/internal-cache/overview',marketOverview,180000,ctx,
+      data=>Object.values(data.indices||{}).some(entry=>!entry.stale));
+  }
+  if (url.pathname === '/api/us-chart') {
+    const params=new URLSearchParams(['venue','symbol','range'].map(field=>[field,url.searchParams.get(field)||'']));
+    if (!/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(params.get('symbol'))
+      || !['NASDAQ','NYSE','AMEX','BATS','IEX','NYSEARCA','CBOE'].includes(params.get('venue'))
+      || !['1D','5D','1M','3M','12M'].includes(params.get('range'))) return foreignChart(url);
+    return cachedMarket(url,'/internal-cache/us?'+params,()=>foreignChart(url),60000,ctx);
+  }
   if (url.pathname !== '/api/krx-chart') return new Response('Not found',{status:404});
 
   const symbol = url.searchParams.get('symbol');
@@ -333,6 +391,7 @@ writeFileSync(join(outputDir,'index.js'), [
   'const html=' + JSON.stringify(html) + ';',
   'const compressed=' + JSON.stringify(compressed) + ';',
   'const backup=' + JSON.stringify(backup) + ';',
-  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(), upcomingEarnings.toString(), marketCalendar.toString(),
+  'const homeBackup=' + JSON.stringify(homeBackup) + ';',
+  candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(), upcomingEarnings.toString(), marketCalendar.toString(), marketOverview.toString(), cachedMarket.toString(),
   'export default {fetch:' + handler.toString() + '};'
 ].join('\n'));
