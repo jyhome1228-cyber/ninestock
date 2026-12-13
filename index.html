@@ -190,6 +190,22 @@ input::placeholder{color:var(--muted)}
 .feedHomeLinks .feedStory{padding:7px 0;font-size:14px}
 @media(max-width:780px){.newsDesk{grid-template-columns:1fr}.newsDeskSide{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.newsDeskSide,.feedFeatureGrid{grid-template-columns:1fr}.feedFeatureGrid .feedStory:first-child{grid-row:auto;min-height:108px;padding:14px}.newsFeedPanel{padding:15px}}
+@media(min-width:961px){
+  .mast.wrap{width:min(1440px,100% - 64px)}
+}
+@media(min-width:1200px){
+  .mast{display:grid;grid-template-columns:1fr auto 1fr;column-gap:20px}
+  .mast .brand{justify-self:start}
+  .mast .mastActions{justify-self:end}
+  .mainNav{gap:clamp(12px,1.5vw,24px)}
+  .mainNav a{padding-inline:10px}
+}
+@media(min-width:721px) and (max-width:960px){
+  .mast{flex-wrap:wrap;gap:0}
+  .mast .brand,.mastActions{min-height:52px}
+  .mainNav{order:3;width:100%;overflow-x:auto;border-top:1px solid var(--line);gap:12px}
+  .mainNav a{flex:none;min-height:42px}
+}
 </style>
 </head>
 <body>
