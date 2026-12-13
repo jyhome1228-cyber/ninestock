@@ -206,6 +206,28 @@ input::placeholder{color:var(--muted)}
   .mainNav{order:3;width:100%;overflow-x:auto;border-top:1px solid var(--line);gap:12px}
   .mainNav a{flex:none;min-height:42px}
 }
+
+.pickRow{display:flex;align-items:center;gap:6px;min-width:0}
+.pickRow .security{min-width:0;flex:1}
+.pickStar{border:0;background:transparent;color:var(--muted);font-size:21px;min-width:36px;min-height:38px;border-radius:9px}
+.pickStar:hover,.pickRow:hover{background:var(--raised)}
+.pickStar[aria-pressed=true],.homeStar[aria-pressed=true]{color:var(--berry)}
+.pickLink{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:13px 2px;text-decoration:none;color:inherit;border-bottom:1px solid var(--line);font-size:15px}
+.pickLink>span:first-child{flex:1;min-width:0}
+.pickLink strong,.pickLink small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.pickLink small{font-size:13px;margin-top:4px}
+.pickQuote{text-align:right}
+#watchView{max-width:920px;margin:24px auto}
+#watchView input{width:100%;padding:12px;border:1px solid var(--line);background:var(--raised);color:inherit;border-radius:10px;font-size:16px}
+#pickResults{max-height:280px;overflow:auto}
+#watchView h2{margin:22px 0 6px}
+#pickFilters{margin:10px 0}
+#watchView .homeNote{margin:12px 0}
+#stockName{display:inline}
+#stockPick{vertical-align:middle}
+.newsSwitch[hidden]{display:none}.newsSwitch{display:flex;gap:24px;margin:20px 0}
+.newsSwitch a{color:var(--muted);text-decoration:none;font-weight:650;padding:8px 0}
+.newsSwitch [aria-current]{color:var(--text);border-bottom:2px solid var(--berry)}
 </style>
 </head>
 <body>
@@ -214,13 +236,14 @@ input::placeholder{color:var(--muted)}
     <a class="brand" href="#top" aria-label="TICKBERRY 홈"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2216%22%20fill%3D%22%23B21E4B%22%2F%3E%3Cpath%20d%3D%22m9.2%2016.1%204.4%204.4%209.1-9.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E" width="23" height="23" alt="">TICKBERRY</a>
     <nav class="mainNav" id="mainNav" aria-label="시장 메뉴">
       <a href="#top" data-market="top">홈</a>
+      <a href="#watch" data-market="watch">관심주식</a>
       <a href="#korea" data-market="korea">국내시장</a>
       <a href="#overseas" data-market="overseas">해외시장</a>
       <a href="#crypto" data-market="crypto">가상화폐</a>
       <a href="#overnight" data-market="overnight">주말시장</a>
       <a href="#news" data-market="news">뉴스</a>
       <a href="#magazine" data-market="magazine">매거진</a>
-      <a href="#weekly" data-market="weekly">위클리뉴스</a>
+
     </nav>
     <div class="mastActions"><div class="seg headerToggle" id="currencyToggle" aria-label="표시 통화"><button type="button" data-currency="KRW" aria-pressed="true">₩ 원</button><button type="button" data-currency="USD" aria-pressed="false">$ 달러</button></div>
       <div class="seg headerToggle" id="themeToggle" aria-label="화면 테마"><button type="button" data-theme-mode="light" aria-pressed="true">라이트</button><button type="button" data-theme-mode="black" aria-pressed="false">블랙</button></div>
@@ -252,17 +275,28 @@ input::placeholder{color:var(--muted)}
         </section>
       </div>
       <aside class="panel homePanel homeWatch" aria-labelledby="homeWatchTitle">
-        <div class="homePanelHead"><h2 id="homeWatchTitle">관심 종목</h2><button type="button" id="homeOnlyWatch" aria-pressed="false">관심만</button></div>
+        <div class="homePanelHead"><h2 id="homeWatchTitle">관심주식</h2><a href="#watch" id="pickAll">전체 보기</a></div><div id="pickPreview"></div><div class="homePanelHead" style="margin-top:20px"><h2>주요 종목</h2><button type="button" id="homeOnlyWatch" aria-pressed="false">관심만</button></div>
         <p class="small homeNote" id="homeWatchBasis">장외 참고가 · 24시간 전 대비</p>
         <div id="homeWatchRows"></div>
         <p class="small homeNote" id="homeWatchState">별표로 관심 종목을 저장할 수 있어요.</p>
       </aside>
     </div>
   </div>
-  <section id="marketNewsView" class="newsPage" hidden aria-labelledby="marketNewsTitle">
+  <section id="watchView" hidden>
+<div class="briefTitle"><h1>관심주식</h1><a href="#korea">시장 둘러보기</a></div>
+<div class="panel homePanel">
+<input id="pickQuery" type="search" aria-label="관심주식 추가" placeholder="종목명이나 코드로 검색해 별표를 눌러보세요">
+<div id="pickResults"></div>
+<h2 id="pickCount"></h2>
+<div class="seg" id="pickFilters"><button data-kind="all" aria-pressed="true">전체</button><button data-kind="kr" aria-pressed="false">국내</button><button data-kind="us" aria-pressed="false">미국</button></div>
+<div id="pickList"></div>
+<p id="pickNotice" class="small homeNote" role="status">이 브라우저에 저장돼요. 최근 일봉과 전 거래일 대비 등락률을 표시해요. 환율이 없으면 거래 통화로 보여드려요.</p>
+</div></section>
+<nav class="newsSwitch" id="newsSwitch" aria-label="뉴스 메뉴" hidden><a href="#news">시장 뉴스</a><a href="#weekly">발표 일정</a></nav>
+<section id="marketNewsView" class="newsPage" hidden aria-labelledby="marketNewsTitle">
     <div class="briefTitle">
       <div><h1 id="marketNewsTitle">시장 뉴스</h1><p class="small">기업과 경제기관의 최신 소식 · 한국시간</p></div>
-      <a href="#weekly">이번 주 발표 일정</a>
+
     </div>
     <div class="newsDesk">
       <div class="newsDeskMain">
@@ -312,7 +346,7 @@ input::placeholder{color:var(--muted)}
     </div>
   </section>
   <section id="weeklyView" class="newsPage" hidden aria-labelledby="weeklyTitle">
-    <div class="briefTitle"><div><h1 id="weeklyTitle">위클리뉴스</h1><p class="small">시장이 주목하는 발표와 실적을 한국시간으로 확인해요.</p></div></div>
+    <div class="briefTitle"><div><h1 id="weeklyTitle">발표 일정</h1><p class="small">시장이 주목하는 발표와 실적을 한국시간으로 확인해요.</p></div></div>
     <div class="weeklyFocus" id="weeklyFocus" aria-live="polite"></div>
     <section class="panel eventPanel" aria-labelledby="agendaTitle">
       <div class="eventHeader"><h2 id="agendaTitle">발표 일정</h2><div class="seg" id="newsTabs" aria-label="일정 기간">
@@ -348,7 +382,7 @@ input::placeholder{color:var(--muted)}
   <div class="desk" id="marketDesk">
   <section class="panel workbench" id="stockChart" aria-label="가격 차트">
     <div class="workbenchBar">
-      <div class="stockTitle"><h2 id="stockName">엔비디아</h2><p class="small" id="stockCode">NVDA · NASDAQ</p></div>
+      <div class="stockTitle"><h2 id="stockName">엔비디아</h2><span id="stockPick"></span><p class="small" id="stockCode">NVDA · NASDAQ</p></div>
       <div class="seg chartModes" id="chartModes" aria-label="차트 보기 방식">
         <button type="button" data-mode="simple" aria-pressed="true">간단히</button><button type="button" data-mode="detail" aria-pressed="false">상세 차트</button>
       </div>
@@ -498,6 +532,7 @@ async function refreshFX() {
     const payload = await json('https://api.frankfurter.dev/v2/rate/USD/KRW');
     if (valid(Number(payload?.rate))) fx = {rate:Number(payload.rate), date:payload.date};
   } catch {}
+  paintPicks();
   render();
   renderCryptoQuotes();
   updateKoreanCurrency?.();
@@ -586,7 +621,7 @@ function buildRows() {
     star.onclick = () => {
       if (watch.has(asset.symbol)) watch.delete(asset.symbol);
       else watch.add(asset.symbol);
-      try { localStorage.setItem('marketview:reference-watch', JSON.stringify([...watch])); } catch {}
+      persistPicks();
       render();
     };
     row.append(select, value, change, star);
@@ -889,7 +924,10 @@ function renderCatalog() {
       button.append(quote);
     } else button.append(ticker);
     button.onclick = () => openFromCatalog(item.symbol);
-    return button;
+    if(item.region==='crypto') return button;
+    const wrap=element('div','pickRow');
+    wrap.append(button,pickButton(item));
+    return wrap;
   });
   if (!rows.length) {
     const empty = document.createElement('p');
@@ -940,6 +978,8 @@ async function loadCatalog() {
     }
   }));
   catalogLoaded = true;
+  searchPicks();
+  renderPicks();
   if (activeStock) updateStockHeading(activeStock);
   refreshVenues();
   renderCatalog();
@@ -972,7 +1012,7 @@ function setMarketRegion(region) {
 }
 
 bindGroup('catalogRegions','region',region => {
-  if (region === 'all') location.hash = 'top';
+  if (region === 'all') setMarketRegion('all');
   else location.hash = region === 'kr' ? 'korea' : 'overseas';
 });
 
@@ -986,6 +1026,7 @@ function updateStockHeading(symbol) {
   const [exchange,ticker] = symbol.split(':');
   const item = (exchange === 'COINBASE' ? cryptoItems : catalogItems).find(entry => entry.symbol === symbol);
   $('stockName').textContent = (item?.region !== 'kr' && displayAliases[ticker]) || item?.name || ticker;
+  $('stockPick').replaceChildren(...(item && item.region!=='crypto'?[pickButton(item)]:[]));
   const nativeCurrency = stockCurrency(symbol);
   const denomination = currency === 'KRW' ? '원화' : '달러';
   const label = nativeCurrency ? denomination + (nativeCurrency !== currency ? ' 환산' : '') : '거래소 통화';
@@ -1632,6 +1673,7 @@ const currencyButtons = $('currencyToggle').querySelectorAll('[data-currency]');
 for (const button of currencyButtons) button.setAttribute('aria-pressed',String(button.dataset.currency === currency));
 bindGroup('currencyToggle','currency',value => {
   currency = value;
+  paintPicks();
   try { localStorage.setItem('marketview:currency',currency); } catch {}
   if (activeStock) showStock(activeStock);
   render();
@@ -1887,7 +1929,7 @@ function buildDashboard() {
     favorite.setAttribute('aria-label',asset.name+' 관심 종목');
     favorite.onclick=()=>{
       if (watch.has(asset.symbol)) watch.delete(asset.symbol); else watch.add(asset.symbol);
-      try {localStorage.setItem('marketview:reference-watch',JSON.stringify([...watch]));} catch {}
+      persistPicks();
       render();
     };
     row.append(link,favorite);
@@ -2172,27 +2214,131 @@ setInterval(()=>{
   }
 },180000);
 
+
+const pickKey=item=>assets.find(a=>homeStockSymbols[a.ticker]===item.symbol)?.symbol||item.symbol;
+const pickName=item=>item.region==='us'?displayAliases[item.ticker]||item.name:item.name;
+let pickRegion='all',pickVersion=0;
+const pickPrices=new Map();
+function pickButton(item){
+  const button=element('button','pickStar',watch.has(pickKey(item))?'★':'☆');
+  button.type='button';
+  button.dataset.pick=pickKey(item);
+  button.setAttribute('aria-label',pickName(item)+' 관심주식');
+  button.setAttribute('aria-pressed',String(watch.has(pickKey(item))));
+  button.onclick=()=>{
+    const key=pickKey(item);
+    if(watch.has(key)) watch.delete(key); else watch.add(key);
+    persistPicks();
+    render();
+  };
+  return button;
+}
+function persistPicks(){
+  try{localStorage.setItem('marketview:reference-watch',JSON.stringify([...watch]));}
+  catch{$('pickNotice').textContent='저장 공간을 사용할 수 없어 새로고침하면 변경이 사라져요.';}
+  renderPicks();
+}
+function pickRow(item,withPrice){
+  const row=element('div','pickRow'), link=element('a','pickLink'), title=element('span');
+  link.href=(item.region==='kr'?'#korea/':'#overseas/')+encodeURIComponent(item.symbol);
+  title.append(element('strong','',pickName(item)),element('small','small',item.venue+' · '+item.ticker));
+  link.append(title);
+  if(withPrice){
+    const quote=element('span','pickQuote','조회 중');
+    quote.dataset.quoteKey=item.symbol;
+    link.append(quote);
+  }
+  row.append(link,pickButton(item));
+  return row;
+}
+function paintPicks(){
+  for(const node of document.querySelectorAll('[data-quote-key]')){
+    const key=node.dataset.quoteKey, data=pickPrices.get(key);
+    if(!data) continue;
+    if(!data.last){node.textContent='시세 확인 불가';continue;}
+    const move=percent(data.last[4],data.prev?.[4]);
+    const price=displayEquity(data.last[4],key);
+    const native=key.startsWith('KRX:')?whole.format(data.last[4])+'원':'$'+(data.last[4]<1?smallDollar:decimal).format(data.last[4]);
+    node.replaceChildren(element('strong','',price==='—'?native:price),element('small',color(move),shortTradingDate(data.last[0].slice(0,8))+' · '+signed(move)));
+  }
+}
+function searchPicks(){
+  const q=normalize($('pickQuery').value), box=$('pickResults');
+  box.replaceChildren();
+  if(!q)return;
+  const found=catalogItems.filter(i=>i.terms.includes(q)).sort((a,b)=>Number(b.exact.includes(q))-Number(a.exact.includes(q))).slice(0,20);
+  box.append(...found.map(i=>pickRow(i,false)));
+  if(!found.length)box.textContent=catalogLoaded?'검색 결과가 없어요.':'목록을 불러오고 있어요.';
+}
+function renderPicks(){
+  for(const b of document.querySelectorAll('[data-pick]')){
+    const saved=watch.has(b.dataset.pick);
+    b.textContent=saved?'★':'☆';
+    b.setAttribute('aria-pressed',String(saved));
+  }
+  const version=++pickVersion;
+  const home=!$('homeHub').hidden;
+  if(!home && $('watchView').hidden)return;
+  const box=$(home?'pickPreview':'pickList');
+  const byKey=new Map(catalogItems.map(i=>[pickKey(i),i]));
+  const all=[...watch].reverse().map(k=>byKey.get(k)).filter(Boolean);
+  const items=home?all.slice(0,5):all.filter(i=>pickRegion==='all'||i.region===pickRegion);
+  $('pickCount').textContent='저장한 주식 '+all.length+'개';
+  $('pickAll').textContent='전체 보기 · '+all.length;
+  if(!home && !$('pickResults').childElementCount)searchPicks();
+  box.replaceChildren(...items.map(i=>pickRow(i,true)));
+  if(!items.length){
+    const msg=element('a','small',!catalogLoaded?'목록을 불러오고 있어요.':catalogFailures.size?'일부 종목을 불러오지 못했어요.':home?'관심주식 추가하기':'별표를 눌러 관심주식을 추가해 보세요.');
+    msg.href='#watch';
+    if(!home)msg.onclick=()=>$('pickQuery').focus();
+    box.append(msg);
+  }
+  paintPicks();
+  const queue=items.filter(i=>!(pickPrices.get(i.symbol)?.expires>Date.now()));
+  async function loadNext(){
+    while(queue.length && version===pickVersion){
+      const i=queue.shift();
+      try{
+        const result=await (i.region==='kr'?fetchKoreanHistory(i.ticker,'day'):fetchUsChart(i.symbol,'1M'));
+        const rows=result.rows.filter(r=>valid(r[4]));
+        if(!rows.length)throw Error();
+        pickPrices.set(i.symbol,{last:rows.at(-1),prev:rows.at(-2),expires:Date.now()+120000});
+      }catch{if(!pickPrices.has(i.symbol))pickPrices.set(i.symbol,{expires:Date.now()+30000});}
+      paintPicks();
+    }
+  }
+  for(let n=0;n<4;n++)loadNext();
+}
+$('pickQuery').oninput=searchPicks;
+bindGroup('pickFilters','kind',value=>{pickRegion=value;renderPicks();});
+setInterval(()=>{if(!document.hidden && (!$('watchView').hidden||!$('homeHub').hidden))renderPicks();},120000);
 function applyMarket() {
   const [route,requested] = location.hash.slice(1).split('/');
   let linkedSymbol = '';
   try {linkedSymbol=decodeURIComponent(requested||'');} catch {}
   const view = marketViews[route];
   $('mainNav').querySelectorAll('[data-market]').forEach(link => {
-    if (link.dataset.market === (route || 'top')) link.setAttribute('aria-current','location');
+    if (link.dataset.market === (route==='weekly'?'news':route || 'top')) link.setAttribute('aria-current','location');
     else link.removeAttribute('aria-current');
   });
   const weekend = route === 'overnight';
-  const newsroom = ['weekly','magazine','news'].includes(route);
+  const newsroom = ['weekly','magazine','news','watch'].includes(route);
   $('marketNewsView').hidden = route !== 'news';
   const home = !route || route === 'top';
   $('homeHub').hidden = !home;
+  $('watchView').hidden=route!=='watch';
+  $('newsSwitch').hidden=!['weekly','news'].includes(route);
+  for(const a of $('newsSwitch').children){
+    if(a.hash==='#'+route)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  }
+  renderPicks();
   $('briefHome').hidden = !home;
   $('weeklyView').hidden = route !== 'weekly';
   $('magazineView').hidden = route !== 'magazine';
   $('marketIntro').hidden = weekend || newsroom || home;
   $('marketDesk').hidden = weekend || newsroom || home;
   $('weekendView').hidden = !weekend;
-  document.title = 'TICKBERRY · '+(route === 'weekly' ? '위클리뉴스' : route === 'magazine' ? '매거진' : route === 'news' ? '시장 뉴스' : '시장 일정과 주식 차트');
+  document.title = 'TICKBERRY · '+(route==='watch'?'관심주식':route === 'weekly' ? '발표 일정' : route === 'magazine' ? '매거진' : route === 'news' ? '시장 뉴스' : '시장 일정과 주식 차트');
   window.scrollTo(0,0);
   if (route === 'weekly') {
     const weekday = new Date(calendarDay(Date.now())+9*3600000).getUTCDay();
