@@ -18,17 +18,19 @@ const compressed = Object.fromEntries(['kr','us'].map(region => [
 ]));
 
 function candles(rows,frame) {
-  const clean = rows.filter(row => /^\d{8}(\d{4})?$/.test(row[0]) && row[4] > 0)
+  const stampPattern = frame === 'minute' ? /^\d{12}$/ : /^\d{8}$/;
+  const matching = rows.filter(row => stampPattern.test(row[0]) && Number.isFinite(row[4]) && row[4] > 0);
+  const clean = [...new Map(matching.map(row => [row[0],row])).values()]
     .sort((a,b) => a[0].localeCompare(b[0]));
-  const date = clean.at(-1)?.[0].slice(0,8);
-  const result = frame === 'minute' ? clean.filter(row => row[0].startsWith(date)) : clean;
-  if (!result.length) throw new Error('Missing chart data');
-  return result;
+  if (!clean.length) throw new Error('Missing chart data');
+  if (frame === 'day') return clean;
+  const dates = [...new Set(clean.map(row => row[0].slice(0,8)))].slice(-2);
+  return clean.filter(row => dates.includes(row[0].slice(0,8)));
 }
 
 async function primaryRows(symbol,frame) {
   const url = new URL('https://fchart.stock.naver.com/sise.nhn');
-  url.search = new URLSearchParams({symbol,timeframe:frame,count:'280',requestType:'0'});
+  url.search = new URLSearchParams({symbol,timeframe:frame,count:frame==='minute'?'840':'280',requestType:'0'});
   const response = await fetch(url,{signal:AbortSignal.timeout(7500),cf:{cacheEverything:true,cacheTtl:60}});
   if (!response.ok) throw new Error('Primary chart source unavailable');
   const xml = await response.text();
@@ -448,7 +450,8 @@ async function handler(request,env,ctx) {
     }
     return send(rows,false);
   } catch {
-    const rows = cached?.rows || backup[symbol+':'+frame];
+    const snapshot=backup[symbol+':'+frame];
+    const rows=(cached?.rows?.at(-1)?.[0]||'')>=(snapshot?.at(-1)?.[0]||'')?cached?.rows:snapshot;
     return rows?.length ? send(rows,true) : Response.json({error:'Chart source unavailable'},{status:502});
   }
 }

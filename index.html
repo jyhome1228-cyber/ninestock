@@ -3,26 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0c0c0c">
+<meta name="theme-color" content="#FFFFFF">
+<meta property="og:site_name" content="TICKBERRY">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2216%22%20fill%3D%22%23B21E4B%22%2F%3E%3Cpath%20d%3D%22m9.2%2016.1%204.4%204.4%209.1-9.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E">
 <meta name="description" content="국내외 주식 차트와 기술적 지표, 장외 참고가를 확인하세요.">
-<title>나인스톡 · 시장 일정과 주식 차트</title>
+<title>TICKBERRY · 시장 일정과 주식 차트</title>
 <script>
 try {
-  document.documentElement.dataset.theme = localStorage.getItem('marketview:theme') === 'light' ? 'light' : 'black';
-} catch { document.documentElement.dataset.theme = 'black'; }
+  document.documentElement.dataset.theme = localStorage.getItem('marketview:theme') === 'black' ? 'black' : 'light';
+} catch { document.documentElement.dataset.theme = 'light'; }
+if (document.documentElement.dataset.theme === 'black') document.querySelector('meta[name="theme-color"]').content = '#19171A';
 </script>
 <style>
 :root{
   color-scheme:light;
-  --bg:#f5f5f5;--panel:#fff;--raised:#f1f1f1;--hover:#ededed;
-  --text:#151515;--muted:#575757;--line:#dedede;--accent:#161616;--accent-soft:#e8e8e8;
-  --up:#bd2637;--down:#205dc3;--chart-line:#626262;
+  --bg:#FFFFFF;--panel:#FFFFFF;--raised:#F7F6F7;--hover:#F2EFF2;
+  --text:#19171A;--muted:#59555A;--line:#E9E7EA;--accent:#19171A;--accent-soft:#F2EFF2;--berry:#B21E4B;
+  --up:#D52B39;--down:#235ACF;--chart-line:#626262;
   --chart-cross:#787878;
   --panel-shadow:0 10px 24px rgba(0,0,0,.035)
 }
 :root[data-theme="black"]{
   color-scheme:dark;
-  --bg:#0c0c0c;--panel:#171717;--raised:#202020;--hover:#272727;
+  --bg:#100F11;--panel:#19171A;--raised:#242125;--hover:#2A272B;
   --text:#f3f3f3;--muted:#aaa;--line:#3b3b3b;--accent:#f1f1f1;--accent-soft:#323232;
   --up:#ff7282;--down:#72a8ff;--chart-line:#aaa;
   --chart-cross:#a4a4a4;
@@ -36,7 +39,7 @@ a{color:inherit;text-underline-offset:3px}
 header{background:var(--panel);border-bottom:1px solid var(--line)}
 .wrap{width:min(1280px,100% - 64px);margin:auto}
 .mast,.intro,.chartTop,.toolbar,.catalogHead,.catalogFoot,.chartControls,.referenceHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.mast{min-height:62px}.brand{font-weight:850;letter-spacing:.015em}.brand em{color:var(--accent);font-style:normal}
+.mast{min-height:62px}.brand{display:inline-flex;align-items:center;gap:7px;font-size:17px;font-weight:850;letter-spacing:-.03em}.brand img{display:block;width:23px;height:23px}
 .mastActions{display:flex;align-items:center;gap:8px}
 .headerToggle{padding:2px;border:1px solid var(--line);background:var(--raised);border-radius:9px;flex-wrap:nowrap}
 .headerToggle button{padding:4px 7px;font-size:13px}
@@ -46,7 +49,7 @@ header{background:var(--panel);border-bottom:1px solid var(--line)}
 .mainNav{display:flex;align-self:stretch;align-items:stretch;gap:12px}
 .mainNav a{display:flex;align-items:center;position:relative;padding:0 8px;color:var(--muted);text-decoration:none;font-size:15px;font-weight:650;white-space:nowrap}
 .mainNav a:hover,.mainNav a[aria-current]{color:var(--accent)}
-.mainNav a[aria-current]::after{content:"";position:absolute;bottom:0;left:8px;right:8px;height:2px;border-radius:2px;background:var(--accent)}
+.mainNav a[aria-current]::after{content:"";position:absolute;bottom:0;left:8px;right:8px;height:2px;border-radius:2px;background:var(--berry)}
 @media(max-width:720px){.mast{flex-wrap:wrap;gap:0;min-height:0}.mast .brand,.mastActions{min-height:50px;display:flex;align-items:center}.mainNav{order:3;width:100%;justify-content:space-between;gap:0;border-top:1px solid var(--line)}.mainNav a{min-height:41px;padding-inline:4px;font-size:14px}.mainNav a[aria-current]::after{left:4px;right:4px}}
 main{padding-block:28px 48px}
 h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height:1.4}
@@ -183,7 +186,7 @@ input::placeholder{color:var(--muted)}
 <body>
 <header id="top">
   <div class="wrap mast">
-    <a class="brand" href="#top" aria-label="나인스톡 홈">나인<em>스톡</em></a>
+    <a class="brand" href="#top" aria-label="TICKBERRY 홈"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Ccircle%20cx%3D%2216%22%20cy%3D%2216%22%20r%3D%2216%22%20fill%3D%22%23B21E4B%22%2F%3E%3Cpath%20d%3D%22m9.2%2016.1%204.4%204.4%209.1-9.1%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E" width="23" height="23" alt="">TICKBERRY</a>
     <nav class="mainNav" id="mainNav" aria-label="시장 메뉴">
       <a href="#top" data-market="top">홈</a>
       <a href="#korea" data-market="korea">국내시장</a>
@@ -987,7 +990,7 @@ function lastKoreanHistory(key) {
   return candidates.length ? {rows:candidates.reduce((a,b)=>a.at(-1)[0]>=b.at(-1)[0]?a:b),stale:true} : null;
 }
 
-async function drawKoreanStock(symbol,view) {
+async function drawKoreanStock(symbol,view,{retryOnFailure=true}={}) {
   const ticker=symbol.split(':')[1],range=stockRange;
   const intraday=range==='1D',size=chartGranularity==='1m'?1:5;
   let daily=lastKoreanHistory(ticker+':day');
@@ -1009,7 +1012,7 @@ async function drawKoreanStock(symbol,view) {
     const ended=useMinutes && regular.at(-1)[0].slice(8)==='1530';
     const stale=Boolean(useMinutes?minute.stale:daily.stale);
     const closingLabel=ended?'장마감':useMinutes?'최근 분봉':'일봉 기준';
-    const previous=useMinutes?null:daily.rows.at(-2)?.[4];
+    const previous=useMinutes?minute.rows.findLast(row=>row[0].slice(0,8)<stamp && row[0].slice(8)==='1530')?.[4]:daily.rows.at(-2)?.[4];
     equitySummaries.set(symbol,{
       price:last[4],prev:previous,
       high:useMinutes?Math.max(...regular.map(row=>row[2])):last[2],
@@ -1020,6 +1023,7 @@ async function drawKoreanStock(symbol,view) {
     const resolution=useMinutes?size+'분봉':'일봉';
     if (intraday) {
       $('chartGranularityNote').textContent=formatDate(stamp)+' · '+(priorSession?'마지막 거래일 · ':'')+resolution;
+      $('chartTime').textContent=useMinutes?'한국시간 · 시:분':'한국시간 · 날짜 기준';
     }
     credit.textContent='NAVER Pay 증권 · '+resolution+' · 한국시간';
     paintMarketSeries(view,rows,useMinutes?'minute':'day',stale);
@@ -1054,6 +1058,11 @@ async function drawKoreanStock(symbol,view) {
   link.textContent = '시세 원본 보기';
   message.append(retry,' ',link);
   view.replaceChildren(message);
+  if (retryOnFailure) setTimeout(()=>{
+    if (view.isConnected && activeStock===symbol && !document.hidden && message.isConnected) {
+      drawKoreanStock(symbol,view,{retryOnFailure:false});
+    }
+  },30000);
 }
 
 function aggregateMinutes(rows,size=5) {
@@ -1479,10 +1488,11 @@ bindGroup('stockStyles','style',style => { stockStyle = style; showStock(activeS
 bindGroup('chartGranularity','unit',unit => { chartGranularity = unit; showStock(activeStock); });
 const themeButtons = $('themeToggle').querySelectorAll('[data-theme-mode]');
 for (const button of themeButtons) {
-  button.setAttribute('aria-pressed',String(button.dataset.themeMode === (document.documentElement.dataset.theme || 'black')));
+  button.setAttribute('aria-pressed',String(button.dataset.themeMode === (document.documentElement.dataset.theme || 'light')));
 }
 bindGroup('themeToggle','themeMode',value => {
   document.documentElement.dataset.theme = value;
+  document.querySelector('meta[name="theme-color"]').content=value==='black'?'#19171A':'#FFFFFF';
   try { localStorage.setItem('marketview:theme',value); } catch {}
   palette = chartPalette();
   if ($('workspaceChart').querySelector('iframe') && activeStock && !$('marketDesk').hidden) showStock(activeStock);
@@ -1961,7 +1971,7 @@ function applyMarket() {
   $('marketIntro').hidden = weekend || newsroom || home;
   $('marketDesk').hidden = weekend || newsroom || home;
   $('weekendView').hidden = !weekend;
-  document.title = '나인스톡 · '+(route === 'weekly' ? '위클리뉴스' : route === 'magazine' ? '매거진' : route === 'news' ? '시장 뉴스' : '시장 일정과 주식 차트');
+  document.title = 'TICKBERRY · '+(route === 'weekly' ? '위클리뉴스' : route === 'magazine' ? '매거진' : route === 'news' ? '시장 뉴스' : '시장 일정과 주식 차트');
   window.scrollTo(0,0);
   if (route === 'weekly') {
     const weekday = new Date(calendarDay(Date.now())+9*3600000).getUTCDay();
