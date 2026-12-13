@@ -5,8 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="국내외 주식 차트와 기술적 지표, 장외 참고가를 확인하세요.">
 <title>마켓뷰 · 주식 차트</title>
+<script>
+try {
+  if (localStorage.getItem('marketview:theme') === 'black') document.documentElement.dataset.theme = 'black';
+} catch {}
+</script>
 <style>
-:root{color-scheme:light;--bg:#f5f7f5;--panel:#fff;--text:#182321;--muted:#586864;--line:#e3eae6;--accent:#146454;--accent-soft:#e7f3ee;--up:#b53541;--down:#295ab5}
+:root{
+  color-scheme:light;
+  --bg:#f4f6fb;--panel:#fff;--raised:#f1f4f9;--hover:#eef3fb;
+  --text:#142038;--muted:#56647a;--line:#dce3ee;--accent:#244da5;--accent-soft:#e6eeff;
+  --up:#aa3046;--down:#2553ad;--chart-line:#3262cc;
+  --chart-fill:rgba(50,98,204,.19);--chart-clear:rgba(50,98,204,0);--chart-cross:#7b8ba6;
+  --panel-shadow:0 12px 28px rgba(38,61,103,.045)
+}
+:root[data-theme="black"]{
+  color-scheme:dark;
+  --bg:#0b0d11;--panel:#131720;--raised:#1a2030;--hover:#20293a;
+  --text:#eef3ff;--muted:#a7b3c9;--line:#2b3447;--accent:#adbfff;--accent-soft:#26375d;
+  --up:#ff8ca0;--down:#89aaff;--chart-line:#86a6ff;
+  --chart-fill:rgba(134,166,255,.23);--chart-clear:rgba(134,166,255,0);--chart-cross:#8798b6;
+  --panel-shadow:none
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.03em}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default}
@@ -16,8 +36,11 @@ header{background:var(--panel);border-bottom:1px solid var(--line)}
 .wrap{width:min(1280px,100% - 64px);margin:auto}
 .mast,.intro,.chartTop,.toolbar,.catalogHead,.catalogFoot,.chartControls,.referenceHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .mast{min-height:62px}.brand{font-weight:850;letter-spacing:.015em}.brand em{color:var(--accent);font-style:normal}
-.mastActions{display:flex;align-items:center;gap:12px}.currencyToggle{padding:2px;border:1px solid var(--line);border-radius:9px;flex-wrap:nowrap}
-.currencyToggle button{padding:4px 8px;font-size:13px}
+.mastActions{display:flex;align-items:center;gap:8px}
+.headerToggle{padding:2px;border:1px solid var(--line);background:var(--raised);border-radius:9px;flex-wrap:nowrap}
+.headerToggle button{padding:4px 7px;font-size:13px}
+.headerToggle button[aria-pressed="true"]{background:var(--panel);box-shadow:0 1px 2px rgba(7,16,34,.10)}
+@media(max-width:390px){.mastActions{gap:4px}.headerToggle button{padding-inline:4px;font-size:12px}}
 .mast .brand{color:var(--text);text-decoration:none;white-space:nowrap}
 .mainNav{display:flex;align-self:stretch;align-items:stretch;gap:12px}
 .mainNav a{display:flex;align-items:center;position:relative;padding:0 8px;color:var(--muted);text-decoration:none;font-size:15px;font-weight:650;white-space:nowrap}
@@ -29,23 +52,23 @@ h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height
 .intro{margin-bottom:14px}
 .small{font-size:13px;color:var(--muted)}
 .desk,.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(278px,325px);gap:16px;align-items:start}
-.panel{border:1px solid var(--line);background:var(--panel);border-radius:18px;min-width:0}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:15px;min-width:0;box-shadow:var(--panel-shadow)}
 .workbench{overflow:hidden;scroll-margin-top:12px}
 .workbenchBar{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:20px 22px 13px}
 .stockTitle{min-width:0}.stockTitle h2{overflow-wrap:anywhere}.stockTitle .small{margin-top:2px}
 .seg{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .seg button,.catalogFoot button{border:1px solid transparent;background:none;border-radius:8px;padding:6px 9px;font-size:14px;white-space:nowrap;color:var(--muted)}
-.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:750}
+.seg button:disabled{opacity:.57}.seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:750}
 .chartModes{flex-shrink:0;border:1px solid var(--line);border-radius:10px;padding:3px;gap:0}
 .chartOptions{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;padding:0 16px 10px 19px;border-bottom:1px solid var(--line)}
 .chartOptions .seg button{padding:5px 8px}
-.chartStyle{gap:2px;background:#f5f8f6;border:1px solid var(--line);border-radius:9px;padding:2px}
+.chartStyle{gap:2px;background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:2px}
 .workspaceChart{height:clamp(350px,53vh,570px);width:100%}
 [hidden]{display:none!important}
 .quoteSummary{display:flex;align-items:end;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:0 22px 14px}
-.quotePrice{font-size:clamp(25px,3.3vw,39px);font-weight:820;line-height:1.15;font-variant-numeric:tabular-nums}
+.quotePrice{letter-spacing:-.045em;font-size:clamp(25px,3.3vw,39px);font-weight:820;line-height:1.15;font-variant-numeric:tabular-nums}
 .quoteChange{margin-top:5px;font-size:14px;font-weight:700}.quoteTime{font-size:12px;color:var(--muted)}
-.quoteMeta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:11px 22px;border-top:1px solid var(--line);background:#f8faf8}
+.quoteMeta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:11px 22px;border-top:1px solid var(--line);background:var(--raised)}
 .quoteMeta div span{display:block;color:var(--muted);font-size:12px}.quoteMeta div strong{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .chartTime{margin-left:auto;font-size:12px;color:var(--muted);padding:0 5px}
 .securityQuote{text-align:right;flex:none;font-variant-numeric:tabular-nums}
@@ -57,13 +80,13 @@ h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height
 .tradingview-widget-copyright{height:28px;padding:4px 14px;text-align:right;color:var(--muted);font-size:12px}
 .catalog{padding:15px}.catalogHead{margin-bottom:11px}
 .catalogTools{display:grid;gap:8px}
-input,select{color:var(--text);background:#f5f8f6;border:1px solid var(--line);border-radius:9px;width:100%;min-width:0;padding:9px 10px;font-size:14px}
+input,select{color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:9px;width:100%;min-width:0;padding:9px 10px;font-size:14px}
 input::placeholder{color:var(--muted)}
 .catalogFilters{display:flex;align-items:center;gap:5px;justify-content:space-between}
 .catalogFilters select{width:auto;max-width:47%;padding:6px 4px;font-size:13px}
 .catalogList{display:grid;grid-template-columns:minmax(0,1fr);overflow-x:hidden;align-content:start;max-height:clamp(232px,40vh,450px);min-height:120px;overflow:auto;scrollbar-width:thin;margin-top:7px}
 .security{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;padding:7px;border:0;border-bottom:1px solid var(--line);background:none;border-radius:6px;min-height:45px}
-.security:hover,.row:hover{background:#f3f7f4}.security[aria-pressed=true],.row.active{background:var(--accent-soft)}
+.security:hover,.row:hover{background:var(--hover)}.security[aria-pressed=true],.row.active{background:var(--accent-soft)}
 .securityMain{min-width:0}.securityName,.securityMeta{display:block}.securityName{font-weight:650;font-size:14px;line-height:1.22;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .securityMeta{font-size:12px;color:var(--muted)}.securityCode{flex:none;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
 .catalogFoot{margin-top:7px}.catalogFoot button{padding:3px 7px;color:var(--accent)}
@@ -93,7 +116,9 @@ input::placeholder{color:var(--muted)}
       <a href="#crypto" data-market="crypto">가상화폐</a>
       <a href="#overnight" data-market="overnight">주말시장</a>
     </nav>
-    <div class="mastActions"><div class="seg currencyToggle" id="currencyToggle" aria-label="표시 통화"><button type="button" data-currency="KRW" aria-pressed="true">₩ 원</button><button type="button" data-currency="USD" aria-pressed="false">$ 달러</button></div></div>
+    <div class="mastActions"><div class="seg headerToggle" id="currencyToggle" aria-label="표시 통화"><button type="button" data-currency="KRW" aria-pressed="true">₩ 원</button><button type="button" data-currency="USD" aria-pressed="false">$ 달러</button></div>
+      <div class="seg headerToggle" id="themeToggle" aria-label="화면 테마"><button type="button" data-theme-mode="light" aria-pressed="true">라이트</button><button type="button" data-theme-mode="black" aria-pressed="false">블랙</button></div>
+    </div>
   </div>
 </header>
 <main class="wrap">
@@ -166,6 +191,13 @@ input::placeholder{color:var(--muted)}
   </section>
 </main>
 <script>
+function chartPalette() {
+  const css = getComputedStyle(document.documentElement);
+  return Object.fromEntries(['panel','muted','line','up','down','chart-line','chart-fill','chart-clear','chart-cross']
+    .map(key => [key,css.getPropertyValue('--' + key).trim()]));
+}
+let palette = chartPalette();
+
 const assets = [
   {name:'엔비디아', ticker:'NVDA', symbol:'NVDAUSDT', region:'us'},
   {name:'삼성전자', ticker:'005930', symbol:'SAMSUNGUSDT', region:'kr'},
@@ -387,8 +419,8 @@ function draw() {
   const x = t => pad + (t - start) / (end - start) * (right - pad);
   const y = v => bottom - (v - low) / (high - low) * (bottom - pad);
   ctx.font = '11px system-ui';
-  ctx.fillStyle = '#586864';
-  ctx.strokeStyle = '#e3eae6';
+  ctx.fillStyle = palette.muted;
+  ctx.strokeStyle = palette.line;
   for (let index = 0; index < 5; index++) {
     const val = low + (high - low) * index / 4;
     const lineY = y(val);
@@ -403,12 +435,12 @@ function draw() {
   }
   const trace = () => points.forEach((point,index) => index ? ctx.lineTo(x(point.time),y(point.value)) : ctx.moveTo(x(point.time),y(point.value)));
   const gradient = ctx.createLinearGradient(0,pad,0,bottom);
-  gradient.addColorStop(0,'rgba(22,128,106,.26)');
-  gradient.addColorStop(1,'rgba(22,128,106,0)');
+  gradient.addColorStop(0,palette['chart-fill']);
+  gradient.addColorStop(1,palette['chart-clear']);
   ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pad,bottom); ctx.closePath();
   ctx.fillStyle = gradient; ctx.fill();
-  ctx.beginPath(); trace(); ctx.strokeStyle = '#16806a'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
-  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = '#16806a'; ctx.fill();
+  ctx.beginPath(); trace(); ctx.strokeStyle = palette['chart-line']; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(right,y(points.at(-1).value),3.4,0,Math.PI*2); ctx.fillStyle = palette['chart-line']; ctx.fill();
 }
 
 let renderTimer;
@@ -857,8 +889,8 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
     pointsX = rows.map((row,index) => x(index));
     const y = price => bottom - (price - low) / (high - low) * (bottom - top);
     ctx.font = '12px system-ui';
-    ctx.strokeStyle = '#e3eae6';
-    ctx.fillStyle = '#586864';
+    ctx.strokeStyle = palette.line;
+    ctx.fillStyle = palette.muted;
     for (let i = 0; i < 5; i++) {
       const price = low + (high - low) * i / 4;
       const line = y(price);
@@ -876,7 +908,7 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       rows.forEach((row,index) => {
         const [,open,peak,trough,close,volume] = row;
         const center = x(index);
-        const tint = close >= open ? '#b53541' : '#295ab5';
+        const tint = close >= open ? palette.up : palette.down;
         ctx.strokeStyle = tint; ctx.fillStyle = tint;
         if (type === 'candle') {
           ctx.beginPath(); ctx.moveTo(center,y(peak)); ctx.lineTo(center,y(trough)); ctx.stroke();
@@ -894,15 +926,15 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       const trace = () => rows.forEach((row,index) => index ? ctx.lineTo(x(index),y(row[4])) : ctx.moveTo(x(index),y(row[4])));
       if (type === 'area') {
         const gradient = ctx.createLinearGradient(0,top,0,bottom);
-        gradient.addColorStop(0,'#c0e8da');
-        gradient.addColorStop(1,'#f6fbf9');
+        gradient.addColorStop(0,palette['chart-fill']);
+        gradient.addColorStop(1,palette['chart-clear']);
         ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pointStart,bottom); ctx.closePath();
         ctx.fillStyle = gradient; ctx.fill();
       }
-      ctx.beginPath(); trace(); ctx.strokeStyle = '#16806a'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+      ctx.beginPath(); trace(); ctx.strokeStyle = palette['chart-line']; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
     }
     const [stamp,open,peak,trough,close] = rows[cursor];
-    ctx.strokeStyle = '#77847f'; ctx.setLineDash([3,4]);
+    ctx.strokeStyle = palette['chart-cross']; ctx.setLineDash([3,4]);
     ctx.beginPath(); ctx.moveTo(x(cursor),top); ctx.lineTo(x(cursor),bottom); ctx.stroke(); ctx.setLineDash([]);
     const dateAndTime = chartDate(stamp) + (frame !== 'day' ? ' ' + chartTime(stamp) : '');
     tip.textContent = (tip.dataset.disconnected ? '연결 끊김 · 마지막 체결 · ' : stale ? '저장된 시세 · ' : '') + dateAndTime + ' · ' + label(asCurrency(close))
@@ -1197,7 +1229,7 @@ function showStock(symbol) {
   const chartSymbol = needsConversion ? symbol + (nativeCurrency === 'KRW' ? '/FX_IDC:USDKRW' : '*FX_IDC:USDKRW') : symbol;
   script.textContent = JSON.stringify({
     autosize:true, symbol:chartSymbol, interval:chartIntervals[stockRange], range:stockRange, timezone:'Asia/Seoul',
-    theme:'light', backgroundColor:'#ffffff', gridColor:'#edf1ee', style:chartStyles[stockStyle], locale:'kr',
+    theme:document.documentElement.dataset.theme === 'black' ? 'dark' : 'light', backgroundColor:palette.panel, gridColor:palette.line, style:chartStyles[stockStyle], locale:'kr',
     hide_top_toolbar:!detailed, hide_side_toolbar:!detailed,
     hide_volume:!detailed, hide_legend:!detailed, hide_bottom_toolbar:!detailed,
     allow_symbol_change:false, withdateranges:detailed,
@@ -1215,6 +1247,18 @@ bindGroup('chartModes','mode',mode => { chartMode = mode; showStock(activeStock)
 bindGroup('stockRanges','range',range => { stockRange = range; showStock(activeStock); });
 bindGroup('stockStyles','style',style => { stockStyle = style; showStock(activeStock); });
 bindGroup('chartGranularity','unit',unit => { chartGranularity = unit; showStock(activeStock); });
+const themeButtons = $('themeToggle').querySelectorAll('[data-theme-mode]');
+for (const button of themeButtons) {
+  button.setAttribute('aria-pressed',String(button.dataset.themeMode === (document.documentElement.dataset.theme || 'light')));
+}
+bindGroup('themeToggle','themeMode',value => {
+  document.documentElement.dataset.theme = value;
+  try { localStorage.setItem('marketview:theme',value); } catch {}
+  palette = chartPalette();
+  if ($('workspaceChart').querySelector('iframe') && activeStock && !$('marketDesk').hidden) showStock(activeStock);
+  else updateKoreanCurrency?.();
+  draw();
+});
 const currencyButtons = $('currencyToggle').querySelectorAll('[data-currency]');
 for (const button of currencyButtons) button.setAttribute('aria-pressed',String(button.dataset.currency === currency));
 bindGroup('currencyToggle','currency',value => {
