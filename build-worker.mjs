@@ -9,7 +9,7 @@ const backup = JSON.parse(readFileSync(join(sourceDir,'market-data','krx-backup.
 const krxSeed = Object.fromEntries(Object.entries(backup).map(([key,rows])=>[
   key,key.endsWith(':day')?rows.slice(-5):rows
 ]));
-const seed = JSON.stringify({calendar:homeBackup.calendar,overview:homeBackup.overview,news:newsBackup,krx:krxSeed}).replace(/</g,'\\u003c');
+const seed = JSON.stringify({calendar:homeBackup.calendar,overview:homeBackup.overview,krx:krxSeed}).replace(/</g,'\\u003c');
 const html = readFileSync(join(sourceDir,'index.html'),'utf8')
   .replace('<script id="marketHomeSeed" type="application/json">{}</script>','<script id="marketHomeSeed" type="application/json">'+seed+'</script>');
 const compressed = Object.fromEntries(['kr','us'].map(region => [
@@ -337,6 +337,11 @@ async function cachedMarket(requestUrl,storagePath,producer,freshFor,ctx,usable=
 }
 
 const newsSources = [
+  {name:'한국은행',region:'kr',type:'agency',host:'www.bok.or.kr',feed:'https://www.bok.or.kr/portal/bbs/B0000552/news.rss?menuNo=200690'},
+  {name:'일본은행',region:'global',type:'agency',host:'www.boj.or.jp',feed:'https://www.boj.or.jp/en/rss/whatsnew.xml'},
+  {name:'국제결제은행',region:'global',type:'agency',host:'www.bis.org',feed:'https://www.bis.org/doclist/all_pressrels.rss'},
+  {name:'미국 에너지정보청',region:'global',type:'agency',host:'www.eia.gov',feed:'https://www.eia.gov/rss/todayinenergy.xml'},
+  {name:'Apple 뉴스룸',region:'global',type:'company',host:'www.apple.com',feed:'https://www.apple.com/newsroom/rss-feed.rss'},
   {name:'삼성전자 뉴스룸',region:'kr',type:'company',host:'news.samsung.com',feed:'https://news.samsung.com/kr/feed'},
   {name:'SK하이닉스 뉴스룸',region:'kr',type:'company',host:'news.skhynix.co.kr',feed:'https://news.skhynix.co.kr/feed/'},
   {name:'미국 연방준비제도',region:'global',type:'agency',host:'www.federalreserve.gov',feed:'https://www.federalreserve.gov/feeds/press_all.xml'},
@@ -346,53 +351,71 @@ const newsSources = [
   {name:'유럽중앙은행',region:'global',type:'agency',host:'www.ecb.europa.eu',feed:'https://www.ecb.europa.eu/rss/press.html'}
 ];
 
+function marketNewsTopic(title,source) {
+  if (source.name==='미국 에너지정보청') return 'energy';
+  if (/금리|통화정책|외환|환율|금융통화위원|fomc|interest rate|monetary (policy|control)|exchange rate|foreign exchange/i.test(title)) return 'rates';
+  if (['미국 경제분석국','미국 노동통계국'].includes(source.name)
+    || /경제통계|물가지수|소비자물가|생산자물가|수출입물가|고용동향|경제성장|국민소득|gdp|inflation|price index|unemployment|payrolls|personal income|consumer spending|retail sales/i.test(title)) return 'data';
+  if (source.type==='company') return 'company';
+  if (['미국 증권거래위원회','국제결제은행'].includes(source.name)
+    || /금융규제|시행령|감독규정|자본시장|rulemaking|regulat|enforcement|prudential|capital framework/i.test(title)) return 'policy';
+  return 'other';
+}
+
 function parseMarketNews(xml,source,now=Date.now()) {
-  if (!/<rss\b/i.test(xml)) throw Error('Unexpected feed');
-  const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
-  const field=(item,tag)=>{
-    const value=item.match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'\\s*>','i'))?.[1]?.trim()||'';
-    return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
-      .replace(/&(#x[\da-f]+|#\d+|\w+);/gi,(match,entity)=>{
-        if (entity[0]!=='#') return entities[entity.toLowerCase()]||match;
-        const code=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):Number(entity.slice(1));
-        return code>0&&code<=0x10ffff?String.fromCodePoint(code):'';
-      }).trim();
-  };
+  if (!/<(?:rss|rdf:RDF|feed)\b/i.test(xml)) throw Error('Unexpected feed');
+  const entities={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',middot:'·',ndash:'–',mdash:'—',rsquo:'’',lsquo:'‘',rdquo:'”',ldquo:'“'};
+  const decode=value=>value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&(#x[\da-f]+|#\d+|\w+);/gi,(match,entity)=>{
+      if (entity[0]!=='#') return Object.hasOwn(entities,entity.toLowerCase())?entities[entity.toLowerCase()]:match;
+      const code=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):Number(entity.slice(1));
+      return code>0&&code<=0x10ffff?String.fromCodePoint(code):'';
+    }).trim();
+  const field=(item,tag)=>decode(item.match(new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+tag+'\\s*>','i'))?.[1]||'');
   const articles=[];
-  for (const [,item] of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
-    const time=Date.parse(field(item,'pubDate')||field(item,'dc:date'));
+  for (const [,tag,item] of xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const time=Date.parse(field(item,'pubDate')||field(item,'dc:date')||field(item,'published')||field(item,'updated'));
     const title=field(item,'title').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
     if (!title || !Number.isFinite(time) || time>now+300000 || now-time>30*86400000) continue;
+    const raw=tag.toLowerCase()==='entry'
+      ? decode(item.match(/<link\b[^>]*\bhref=["']([^"']+)["']/i)?.[1]||'')
+      : field(item,'link');
+    if (!raw) continue;
     try {
-      const link=new URL(field(item,'link'),source.feed);
-      if (!field(item,'link') || !['http:','https:'].includes(link.protocol) || link.hostname!==source.host || link.username || link.password) continue;
+      const link=new URL(raw,source.feed);
+      if (!['http:','https:'].includes(link.protocol) || link.hostname!==source.host || link.username || link.password) continue;
       link.protocol='https:';
       link.hash='';
-      articles.push({title:title.slice(0,240),url:link.href,time,source:source.name,region:source.region,type:source.type});
+      for (const key of [...link.searchParams.keys()]) if (/^utm_/i.test(key)) link.searchParams.delete(key);
+      articles.push({title:title.slice(0,240),url:link.href,time,source:source.name,region:source.region,type:source.type,topic:marketNewsTopic(title,source)});
     } catch {}
   }
   return articles.sort((a,b)=>b.time-a.time).slice(0,12);
 }
 
 function uniqueMarketNews(articles) {
-  const links=new Set();
+  const links=new Set(),headlines=new Set();
   return articles.sort((a,b)=>b.time-a.time).filter(article=>{
-    if (links.has(article.url)) return false;
+    const headline=article.source+'|'+article.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+    if (links.has(article.url)||headlines.has(headline)) return false;
     links.add(article.url);
+    headlines.add(headline);
     return true;
-  }).slice(0,60);
+  }).slice(0,105);
 }
 
 async function marketNews() {
   const checkedAt=Date.now();
   const feeds=await Promise.allSettled(newsSources.map(async source=>{
-    const request=await fetch(source.feed,{signal:AbortSignal.timeout(7500),headers:{Accept:'application/rss+xml, application/xml, text/xml, */*'}});
+    const request=await fetch(source.feed,{signal:AbortSignal.timeout(7500),headers:{Accept:'application/rss+xml, application/atom+xml, application/xml, text/xml, */*'}});
     if (!request.ok) throw Error('Feed unavailable');
     return parseMarketNews(await request.text(),source,checkedAt);
   }));
   const connected=feeds.filter(feed=>feed.status==='fulfilled');
-  const articles=uniqueMarketNews(connected.flatMap(feed=>feed.value));
-  if (!articles.length && newsBackup.articles.length) return Response.json({...newsBackup,stale:true});
+  if (!connected.length) return Response.json({...newsBackup,stale:true,total:newsSources.length});
+  const failedSources=new Set(feeds.flatMap((feed,index)=>feed.status==='rejected'?[newsSources[index].name]:[]));
+  const saved=newsBackup.articles.filter(article=>failedSources.has(article.source)&&checkedAt-article.time<=30*86400000);
+  const articles=uniqueMarketNews([...connected.flatMap(feed=>feed.value),...saved]);
   return Response.json({articles,checkedAt,connected:connected.length,total:newsSources.length});
 }
 
@@ -412,7 +435,7 @@ async function handler(request,env,ctx) {
       data=>data.feeds?.some(feed=>feed.status==='current'));
   }
   if (url.pathname === '/api/market-news') {
-    return cachedMarket(url,'/internal-cache/market-news',marketNews,180000,ctx,data=>data.articles?.length>0 && !data.stale);
+    return cachedMarket(url,'/internal-cache/market-news-v2',marketNews,180000,ctx,data=>data.articles?.length>0 && !data.stale);
   }
   if (url.pathname === '/api/market-overview') {
     return cachedMarket(url,'/internal-cache/overview',marketOverview,180000,ctx,
@@ -459,7 +482,7 @@ async function handler(request,env,ctx) {
 async function serveMarketSite(request,env,ctx) {
   const response=await handler(request,env,ctx);
   const path=new URL(request.url).pathname;
-  if (!['/api/market-overview','/api/krx-chart','/api/us-chart'].includes(path)) return response;
+  if (!['/api/market-overview','/api/krx-chart','/api/us-chart','/api/market-news'].includes(path)) return response;
   const headers=new Headers(response.headers);
   headers.set('Access-Control-Allow-Origin','*');
   return new Response(response.body,{status:response.status,headers});
@@ -474,7 +497,7 @@ writeFileSync(join(outputDir,'index.js'), [
   candles.toString(), primaryRows.toString(), alternateDays.toString(), foreignChart.toString(), upcomingEarnings.toString(), marketCalendar.toString(), marketOverview.toString(), cachedMarket.toString(),
   'const newsSources=' + JSON.stringify(newsSources) + ';',
   'const newsBackup=' + JSON.stringify(newsBackup) + ';',
-  parseMarketNews.toString(), uniqueMarketNews.toString(), marketNews.toString(),
+  marketNewsTopic.toString(), parseMarketNews.toString(), uniqueMarketNews.toString(), marketNews.toString(),
   handler.toString(), serveMarketSite.toString(),
   'export default {fetch:serveMarketSite};'
 ].join('\n'));
