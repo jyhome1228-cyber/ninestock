@@ -71,7 +71,13 @@ h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height
 [hidden]{display:none!important}
 .quoteSummary{display:flex;align-items:end;justify-content:space-between;gap:10px 18px;flex-wrap:wrap;padding:0 22px 14px}
 .quotePrice{letter-spacing:-.045em;font-size:clamp(25px,3.3vw,39px);font-weight:820;line-height:1.15;font-variant-numeric:tabular-nums}
-.quoteChange{margin-top:5px;font-size:14px;font-weight:700}.quoteTime{font-size:12px;color:var(--muted)}
+.quoteChange{margin-top:5px;font-size:14px;font-weight:700}
+.chartComparison{display:flex;align-items:center;gap:8px 13px;margin:9px 0 0;font-variant-numeric:tabular-nums}
+.chartComparison div{min-width:0}.chartComparison div+div{position:relative;padding-left:21px}.chartComparison dt{font-size:12px;color:var(--muted);line-height:1.35}
+.chartComparison time{white-space:nowrap}.chartComparison dd{margin:2px 0 0;font-size:15px;font-weight:750;line-height:1.4}
+.chartComparison div+div::before{content:"→" / "";position:absolute;left:0;bottom:1px;color:var(--muted)}
+@media(max-width:420px){.chartComparison{gap:6px 10px}.chartComparison dt{font-size:11px}.chartComparison dd{font-size:14px}}
+.quoteTime{font-size:12px;color:var(--muted)}
 .quoteMeta{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:11px 22px;border-top:1px solid var(--line);background:var(--raised)}
 .quoteMeta div span{display:block;color:var(--muted);font-size:12px}.quoteMeta div strong{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .chartTime{margin-left:auto;font-size:12px;color:var(--muted);padding:0 5px}
@@ -321,7 +327,14 @@ input::placeholder{color:var(--muted)}
       </div>
     </div>
     <div class="quoteSummary" id="cryptoSummary" hidden>
-      <div><div class="quotePrice" id="cryptoPrice">—</div><p class="quoteChange" id="cryptoChange" aria-live="polite">전날 대비 —</p><p class="small" id="chartComparisonBasis" hidden></p></div>
+      <div>
+        <div class="quotePrice" id="cryptoPrice">—</div>
+        <p class="quoteChange" id="cryptoChange" aria-live="polite">전날 대비 —</p>
+        <dl class="chartComparison" id="chartComparisonBasis" aria-label="기간별 가격 비교" hidden>
+          <div><dt><span id="chartBaselineLabel">기준 종가</span> <time id="chartBaselineDate"></time></dt><dd id="chartBaselinePrice">—</dd></div>
+          <div><dt>최근 가격 <time id="chartLatestDate"></time></dt><dd id="chartLatestPrice">—</dd></div>
+        </dl>
+      </div>
       <p class="quoteTime" id="cryptoUpdated">Coinbase 시세 불러오는 중</p>
     </div>
     <div class="chartOptions">
@@ -1265,7 +1278,7 @@ function displayEquity(value,symbol) {
 function renderChartComparison(symbol,dailyLabel,dailyChange=null) {
   const output=$('cryptoChange'),basis=$('chartComparisonBasis');
   const period=comparisonLabels[stockRange];
-  basis.hidden=true;
+  let showPrices=false;
   let value=dailyChange;
   let text=dailyLabel+' '+signed(value);
   if (period) {
@@ -1273,19 +1286,33 @@ function renderChartComparison(symbol,dailyLabel,dailyChange=null) {
     text=period+' 대비 —';
     const comparison=chartComparison;
     if (comparison?.symbol===symbol && comparison.range===stockRange) {
-      const {baseline,price,start,end,complete}=comparison;
+      const {baseline,start,complete}=comparison;
+      const live=cryptoQuotes.get(symbol);
+      const price=valid(live?.price)?live.price:comparison.price;
+      const end=valid(live?.price)&&Number.isFinite(live.fetchedAt)?dateStamp(live.fetchedAt):comparison.end;
       value=percent(price,baseline);
       const amount=price-baseline;
-      const formatted=amount===0?(currency==='USD'?'$0.00':'0원'):displayEquity(Math.abs(amount),symbol);
+      const converted=currency==='KRW'&&stockCurrency(symbol)==='USD'&&valid(fx?.rate);
+      const formatted=converted
+        ? whole.format(Math.abs(Math.round(price*fx.rate)-Math.round(baseline*fx.rate)))+'원'
+        : amount===0?(currency==='USD'?'$0.00':'0원'):displayEquity(Math.abs(amount),symbol);
       const hasAmount=formatted!=='—';
       const direction=formatted==='0원'||formatted==='$0.00'?'':amount>0?'+':'-';
       text=(complete?period:'표시 구간')+' 대비 '+(hasAmount?direction+formatted+' ('+signed(value)+')':signed(value));
       const crossesYear=start.slice(0,4)!==end.slice(0,4);
       const date=stamp=>(crossesYear?stamp.slice(0,4)+'/':'')+shortTradingDate(stamp);
-      basis.textContent=date(start)+' ~ '+date(end)+' · 차트 기준';
-      basis.hidden=false;
+      $('chartBaselineLabel').textContent=complete&&stockRange!=='5D'?period+' 전 종가':'시작 종가';
+      for (const [id,stamp] of [['chartBaselineDate',start],['chartLatestDate',end]]) {
+        const time=$(id);
+        time.dateTime=stamp.slice(0,4)+'-'+stamp.slice(4,6)+'-'+stamp.slice(6,8);
+        time.textContent=date(stamp);
+      }
+      $('chartBaselinePrice').textContent=displayEquity(baseline,symbol);
+      $('chartLatestPrice').textContent=displayEquity(price,symbol);
+      showPrices=true;
     }
   }
+  basis.hidden=!showPrices;
   if(output.textContent!==text) output.textContent=text;
   output.className='quoteChange '+color(value);
 }
