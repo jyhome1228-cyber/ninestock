@@ -37,6 +37,9 @@ h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height
 .seg button,.catalogFoot button{border:1px solid transparent;background:none;border-radius:8px;padding:6px 9px;font-size:14px;white-space:nowrap;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:750}
 .chartModes{flex-shrink:0;border:1px solid var(--line);border-radius:10px;padding:3px;gap:0}
+.chartOptions{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;padding:0 16px 10px 19px;border-bottom:1px solid var(--line)}
+.chartOptions .seg button{padding:5px 8px}
+.chartStyle{gap:2px;background:#f5f8f6;border:1px solid var(--line);border-radius:9px;padding:2px}
 .workspaceChart{height:clamp(370px,56vh,630px);width:100%}
 .tradingview-widget-container{width:100%;height:100%}.tradingview-widget-container__widget{height:calc(100% - 28px);width:100%}
 .tradingview-widget-copyright{height:28px;padding:4px 14px;text-align:right;color:var(--muted);font-size:12px}
@@ -64,7 +67,7 @@ input::placeholder{color:var(--muted)}
 .num{text-align:right;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums}.star{font-size:17px;color:var(--muted)}.star[aria-pressed=true]{color:var(--accent)}
 .empty{padding:15px 6px}.foot{margin-top:12px}
 @media(max-width:850px){.wrap{width:calc(100% - 32px)}.desk,.layout{grid-template-columns:1fr}.catalog{grid-row:1}.catalogList{min-height:68px;max-height:151px}.workspaceChart{height:405px}}
-@media(max-width:480px){.wrap{width:calc(100% - 24px)}main{padding-top:19px}.workbenchBar{padding:13px 11px}.chartModes button{font-size:12px;padding:5px 6px}.workspaceChart{height:350px}.workspaceChart.detailed{height:460px}.chartControls{flex-wrap:wrap}}
+@media(max-width:480px){.wrap{width:calc(100% - 24px)}main{padding-top:19px}.workbenchBar{padding:13px 11px}.chartModes button{font-size:12px;padding:5px 6px}.chartOptions{padding-inline:10px}.chartOptions .seg button{font-size:13px;padding:5px 7px}.workspaceChart{height:350px}.workspaceChart.detailed{height:460px}.chartControls{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -88,6 +91,14 @@ input::placeholder{color:var(--muted)}
       <div class="stockTitle"><h2 id="stockName">엔비디아</h2><p class="small" id="stockCode">NVDA · NASDAQ</p></div>
       <div class="seg chartModes" id="chartModes" aria-label="차트 보기 방식">
         <button type="button" data-mode="simple" aria-pressed="true">간단히</button><button type="button" data-mode="detail" aria-pressed="false">상세 차트</button>
+      </div>
+    </div>
+    <div class="chartOptions">
+      <div class="seg" id="stockRanges" aria-label="조회 기간">
+        <button type="button" data-range="1D" aria-pressed="false">오늘</button><button type="button" data-range="5D" aria-pressed="false">5일</button><button type="button" data-range="1M" aria-pressed="false">1달</button><button type="button" data-range="3M" aria-pressed="true">3달</button><button type="button" data-range="12M" aria-pressed="false">1년</button>
+      </div>
+      <div class="seg chartStyle" id="stockStyles" aria-label="차트 모양">
+        <button type="button" data-style="line" aria-pressed="true">선</button><button type="button" data-style="area" aria-pressed="false">영역</button><button type="button" data-style="candle" aria-pressed="false">캔들</button>
       </div>
     </div>
     <div class="workspaceChart" id="workspaceChart"></div>
@@ -402,7 +413,9 @@ const displayAliases = {...aliases, SOXL:'SOXL', SPY:'SPY', QQQ:'QQQ', AMD:'AMD'
 const cryptoNames = {BTCUSD:'비트코인',ETHUSD:'이더리움',SOLUSD:'솔라나',XRPUSD:'엑스알피',DOGEUSD:'도지코인',ADAUSD:'카르다노',AVAXUSD:'아발란체',LINKUSD:'체인링크'};
 const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
 const pageSize = 16;
-let chartMode = 'simple';
+let chartMode = 'simple', stockRange = '3M', stockStyle = 'line';
+const chartIntervals = {'1D':'5','5D':'30','1M':'D','3M':'D','12M':'D'};
+const chartStyles = {line:'2',area:'3',candle:'1'};
 const catalogItems = [];
 const cryptoItems = Object.entries(cryptoNames).map(([ticker,name]) => ({
   ticker,name,venue:'Coinbase',symbol:'COINBASE:' + ticker,region:'crypto',etf:false,
@@ -607,8 +620,8 @@ function showStock(symbol) {
   const needsConversion = nativeCurrency && nativeCurrency !== currency;
   const chartSymbol = needsConversion ? symbol + (nativeCurrency === 'KRW' ? '/FX_IDC:USDKRW' : '*FX_IDC:USDKRW') : symbol;
   script.textContent = JSON.stringify({
-    autosize:true, symbol:chartSymbol, interval:'D', timezone:'Asia/Seoul',
-    theme:'light', backgroundColor:'#ffffff', gridColor:'#edf1ee', style:detailed ? '1' : '2', locale:'kr',
+    autosize:true, symbol:chartSymbol, interval:chartIntervals[stockRange], range:stockRange, timezone:'Asia/Seoul',
+    theme:'light', backgroundColor:'#ffffff', gridColor:'#edf1ee', style:chartStyles[stockStyle], locale:'kr',
     hide_top_toolbar:!detailed, hide_side_toolbar:!detailed,
     hide_volume:!detailed, hide_legend:!detailed, hide_bottom_toolbar:!detailed,
     allow_symbol_change:false, withdateranges:detailed,
@@ -623,6 +636,8 @@ function showStock(symbol) {
 }
 
 bindGroup('chartModes','mode',mode => { chartMode = mode; showStock(activeStock); });
+bindGroup('stockRanges','range',range => { stockRange = range; showStock(activeStock); });
+bindGroup('stockStyles','style',style => { stockStyle = style; showStock(activeStock); });
 const currencyButtons = $('currencyToggle').querySelectorAll('[data-currency]');
 for (const button of currencyButtons) button.setAttribute('aria-pressed',String(button.dataset.currency === currency));
 bindGroup('currencyToggle','currency',value => {
