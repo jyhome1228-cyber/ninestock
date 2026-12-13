@@ -18,7 +18,12 @@ header{background:var(--panel);border-bottom:1px solid var(--line)}
 .mast{min-height:62px}.brand{font-weight:850;letter-spacing:.015em}.brand em{color:var(--accent);font-style:normal}
 .mastActions{display:flex;align-items:center;gap:12px}.currencyToggle{padding:2px;border:1px solid var(--line);border-radius:9px;flex-wrap:nowrap}
 .currencyToggle button{padding:4px 8px;font-size:13px}
-.mast a{font-size:14px;color:var(--accent);font-weight:700;text-decoration:none}
+.mast .brand{color:var(--text);text-decoration:none;white-space:nowrap}
+.mainNav{display:flex;align-self:stretch;align-items:stretch;gap:12px}
+.mainNav a{display:flex;align-items:center;position:relative;padding:0 8px;color:var(--muted);text-decoration:none;font-size:15px;font-weight:650;white-space:nowrap}
+.mainNav a:hover,.mainNav a[aria-current]{color:var(--accent)}
+.mainNav a[aria-current]::after{content:"";position:absolute;bottom:0;left:8px;right:8px;height:2px;border-radius:2px;background:var(--accent)}
+@media(max-width:720px){.mast{flex-wrap:wrap;gap:0;min-height:0}.mast .brand,.mastActions{min-height:50px;display:flex;align-items:center}.mainNav{order:3;width:100%;justify-content:space-between;gap:0;border-top:1px solid var(--line)}.mainNav a{min-height:41px;padding-inline:4px;font-size:14px}.mainNav a[aria-current]::after{left:4px;right:4px}}
 main{padding-block:28px 48px}
 h1,h2,p{margin:0}h1{font-size:25px;line-height:1.3}h2{font-size:18px;line-height:1.4}
 .intro{margin-bottom:14px}
@@ -63,11 +68,22 @@ input::placeholder{color:var(--muted)}
 </style>
 </head>
 <body>
-<header><div class="wrap mast"><div class="brand">MARKET<em>VIEW</em></div><div class="mastActions"><a href="#overnight">장외 가격</a><div class="seg currencyToggle" id="currencyToggle" aria-label="표시 통화"><button type="button" data-currency="KRW" aria-pressed="true">₩ 원</button><button type="button" data-currency="USD" aria-pressed="false">$ 달러</button></div></div></div></header>
+<header id="top">
+  <div class="wrap mast">
+    <a class="brand" href="#top" aria-label="마켓뷰 홈">MARKET<em>VIEW</em></a>
+    <nav class="mainNav" id="mainNav" aria-label="시장 메뉴">
+      <a href="#korea" data-market="korea">국내시장</a>
+      <a href="#overseas" data-market="overseas">해외시장</a>
+      <a href="#crypto" data-market="crypto">가상화폐</a>
+      <a href="#overnight" data-market="overnight">주말시장</a>
+    </nav>
+    <div class="mastActions"><div class="seg currencyToggle" id="currencyToggle" aria-label="표시 통화"><button type="button" data-currency="KRW" aria-pressed="true">₩ 원</button><button type="button" data-currency="USD" aria-pressed="false">$ 달러</button></div></div>
+  </div>
+</header>
 <main class="wrap">
-  <div class="intro"><h1>주식 차트</h1></div>
+  <div class="intro"><h1 id="marketTitle">주식 차트</h1></div>
   <div class="desk">
-  <section class="panel workbench" id="stockChart" aria-label="주식 차트">
+  <section class="panel workbench" id="stockChart" aria-label="가격 차트">
     <div class="workbenchBar">
       <div class="stockTitle"><h2 id="stockName">엔비디아</h2><p class="small" id="stockCode">NVDA · NASDAQ</p></div>
       <div class="seg chartModes" id="chartModes" aria-label="차트 보기 방식">
@@ -79,7 +95,7 @@ input::placeholder{color:var(--muted)}
   <aside class="panel catalog" aria-labelledby="catalogTitle">
     <div class="catalogHead"><h2 id="catalogTitle">종목 찾기</h2><span id="catalogCount" class="small" role="status">불러오는 중</span></div>
     <div class="catalogTools">
-      <input type="search" id="catalogQuery" placeholder="삼성전자, 애플, NVDA 검색" aria-label="전체 종목 이름 또는 티커 검색" autocomplete="off">
+      <input type="search" id="catalogQuery" placeholder="삼성전자, 애플, NVDA 검색" aria-label="종목 이름 또는 티커 검색" autocomplete="off">
       <div class="catalogFilters"><div class="seg" id="catalogRegions" aria-label="종목 국가">
         <button data-region="all" aria-pressed="true">전체</button><button data-region="kr" aria-pressed="false">한국</button><button data-region="us" aria-pressed="false">미국</button>
       </div>
@@ -90,7 +106,7 @@ input::placeholder{color:var(--muted)}
     <div class="catalogSources"><span id="catalogDates"></span> <a href="https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage" target="_blank" rel="noopener">KRX KIND</a> · <a href="https://www.nasdaqtrader.com/trader.aspx?id=symboldirdefs" target="_blank" rel="noopener">Nasdaq Trader</a></div>
   </aside>
   </div>
-  <div class="referenceHeading" id="overnight"><div><h2>장이 닫힌 뒤의 참고 가격</h2><p class="referenceHelp">주식과 연동되는 선물 가격이에요.</p></div><div class="status" id="status" role="status">시세 연결 중</div></div>
+  <div class="referenceHeading" id="overnight"><div><h2>주말시장</h2><p class="referenceHelp">장이 닫힌 뒤에도 일부 주식의 선물 참고 가격을 볼 수 있어요.</p></div><div class="status" id="status" role="status">시세 연결 중</div></div>
   <div class="layout">
     <section class="panel chartPanel" aria-label="선택 종목 차트">
       <div class="chartTop"><div><h2 id="name">엔비디아</h2><div class="price" id="price">—</div><p class="metric" id="change">24시간 전 대비 —</p></div></div>
@@ -383,10 +399,16 @@ const aliases = {
   IREN:'아이렌', COIN:'코인베이스', NFLX:'넷플릭스'
 };
 const displayAliases = {...aliases, SOXL:'SOXL', SPY:'SPY', QQQ:'QQQ', AMD:'AMD', GOOG:'알파벳', GOOGL:'알파벳'};
+const cryptoNames = {BTCUSD:'비트코인',ETHUSD:'이더리움',SOLUSD:'솔라나',XRPUSD:'엑스알피',DOGEUSD:'도지코인',ADAUSD:'카르다노',AVAXUSD:'아발란체',LINKUSD:'체인링크'};
 const pinned = ['005930','000660','035420','005380','NVDA','AAPL','MSFT','TSLA','AVGO','SOXL'];
 const pageSize = 16;
 let chartMode = 'simple';
 const catalogItems = [];
+const cryptoItems = Object.entries(cryptoNames).map(([ticker,name]) => ({
+  ticker,name,venue:'Coinbase',symbol:'COINBASE:' + ticker,region:'crypto',etf:false,
+  exact:[ticker.toLowerCase(),ticker.slice(0,-3).toLowerCase(),name],terms:ticker.toLowerCase() + name
+}));
+const currentCatalog = () => catalogRegion === 'crypto' ? cryptoItems : catalogItems;
 const catalogDates = new Map();
 const catalogFailures = new Set();
 let catalogRegion = 'all', catalogPage = 0, activeStock = '', catalogLoaded = false;
@@ -395,7 +417,7 @@ const normalize = value => value.normalize('NFKC').toLowerCase().replace(/[\s._:
 function matchesCatalog() {
   const query = normalize($('catalogQuery').value.trim());
   const venue = $('catalogVenue').value;
-  return catalogItems
+  return currentCatalog()
     .filter(item => (catalogRegion === 'all' || item.region === catalogRegion) && (venue === 'all' || item.venue === venue))
     .map(item => {
       const score = !query ? (pinned.includes(item.ticker) ? 50 - pinned.indexOf(item.ticker) : 0)
@@ -415,7 +437,7 @@ function renderCatalog() {
   catalogPage = Math.min(catalogPage,pageCount - 1);
   const start = catalogPage * pageSize;
   const visible = matches.slice(start,start + pageSize);
-  $('catalogCount').textContent = catalogLoaded ? whole.format(matches.length) + '개' : '불러오는 중';
+  $('catalogCount').textContent = catalogLoaded || catalogRegion === 'crypto' ? whole.format(matches.length) + '개' : '불러오는 중';
   $('catalogRange').textContent = visible.length ? whole.format(start + 1) + '–' + whole.format(start + visible.length) : '';
   $('catalogPrev').disabled = catalogPage < 1;
   $('catalogNext').disabled = catalogPage + 1 >= pageCount;
@@ -446,12 +468,17 @@ function renderCatalog() {
   if (!rows.length) {
     const empty = document.createElement('p');
     empty.className = 'empty small';
-    empty.textContent = !catalogLoaded ? '거래소 종목 목록을 불러오는 중입니다.'
+    empty.textContent = !catalogLoaded && catalogRegion !== 'crypto' ? '거래소 종목 목록을 불러오는 중입니다.'
       : catalogFailures.size && !catalogDates.size ? '목록을 불러오지 못했습니다. 상단에서 티커를 직접 입력할 수 있습니다.'
       : '검색 조건과 일치하는 종목이 없습니다.';
     rows.push(empty);
   }
   list.replaceChildren(...rows);
+  $('catalogRegions').hidden = catalogRegion === 'crypto';
+  $('catalogRegions').style.display = catalogRegion === 'crypto' ? 'none' : '';
+  $('catalogVenue').hidden = catalogRegion === 'crypto';
+  document.querySelector('.catalogSources').hidden = catalogRegion === 'crypto';
+  $('catalogQuery').placeholder = catalogRegion === 'crypto' ? '비트코인, 이더리움, BTC 검색' : '삼성전자, 애플, NVDA 검색';
   $('catalogDates').textContent = [...catalogDates.values()].filter((date,index,dates) => dates.indexOf(date) === index).join(' · ')
     + (catalogDates.size ? ' 기준 · ' : '') + (catalogFailures.size ? '일부 목록 로딩 실패 · ' : '');
 }
@@ -459,7 +486,7 @@ function renderCatalog() {
 function refreshVenues() {
   const dropdown = $('catalogVenue');
   const previous = dropdown.value;
-  const venues = [...new Set(catalogItems.filter(item => catalogRegion === 'all' || item.region === catalogRegion).map(item => item.venue))];
+  const venues = [...new Set(currentCatalog().filter(item => catalogRegion === 'all' || item.region === catalogRegion).map(item => item.venue))];
   dropdown.replaceChildren(new Option('모든 시장','all'),...venues.sort().map(venue => new Option(venue,venue)));
   if (venues.includes(previous)) dropdown.value = previous;
 }
@@ -506,9 +533,21 @@ $('catalogQuery').addEventListener('keydown', event => {
 $('catalogVenue').addEventListener('change', () => setCatalogPage(0));
 $('catalogPrev').onclick = () => setCatalogPage(catalogPage - 1);
 $('catalogNext').onclick = () => setCatalogPage(catalogPage + 1);
-bindGroup('catalogRegions','region',region => { catalogRegion = region; refreshVenues(); setCatalogPage(0); });
+function setMarketRegion(region) {
+  catalogRegion = region;
+  $('catalogRegions').querySelectorAll('[data-region]').forEach(button => {
+    button.setAttribute('aria-pressed',String(button.dataset.region === region));
+  });
+  refreshVenues();
+  setCatalogPage(0);
+}
 
-const usChartVenues = new Set(['NASDAQ','NYSE','AMEX','BATS','IEX','NYSEARCA','CBOE']);
+bindGroup('catalogRegions','region',region => {
+  if (region === 'all') location.hash = 'top';
+  else location.hash = region === 'kr' ? 'korea' : 'overseas';
+});
+
+const usChartVenues = new Set(['NASDAQ','NYSE','AMEX','BATS','IEX','NYSEARCA','CBOE','COINBASE']);
 function stockCurrency(symbol) {
   const venue = symbol.split(':')[0];
   return venue === 'KRX' ? 'KRW' : usChartVenues.has(venue) ? 'USD' : null;
@@ -516,7 +555,7 @@ function stockCurrency(symbol) {
 
 function updateStockHeading(symbol) {
   const [exchange,ticker] = symbol.split(':');
-  const item = catalogItems.find(entry => entry.symbol === symbol);
+  const item = (exchange === 'COINBASE' ? cryptoItems : catalogItems).find(entry => entry.symbol === symbol);
   $('stockName').textContent = (item?.region !== 'kr' && displayAliases[ticker]) || item?.name || ticker;
   const nativeCurrency = stockCurrency(symbol);
   const denomination = currency === 'KRW' ? '원화' : '달러';
@@ -592,7 +631,34 @@ bindGroup('currencyToggle','currency',value => {
   showStock(activeStock);
   render();
 });
-showStock('NASDAQ:NVDA');
+const marketViews = {
+  korea:{region:'kr',title:'국내시장',symbol:'KRX:005930'},
+  overseas:{region:'us',title:'해외시장',symbol:'NASDAQ:NVDA'},
+  crypto:{region:'crypto',title:'가상화폐',symbol:'COINBASE:BTCUSD'}
+};
+
+function applyMarket() {
+  const route = location.hash.slice(1);
+  const view = marketViews[route];
+  $('mainNav').querySelectorAll('[data-market]').forEach(link => {
+    if (link.dataset.market === route) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  });
+  if (route === 'overnight') {
+    if (!activeStock) showStock('NASDAQ:NVDA');
+    $('overnight').scrollIntoView({block:'start'});
+    return;
+  }
+  $('marketTitle').textContent = view?.title || '주식 차트';
+  $('catalogQuery').value = '';
+  $('catalogVenue').value = 'all';
+  setMarketRegion(view?.region || 'all');
+  showStock(view?.symbol || 'NASDAQ:NVDA');
+  window.scrollTo(0,0);
+}
+
+window.addEventListener('hashchange',applyMarket);
+applyMarket();
 renderCatalog();
 loadCatalog();
 
