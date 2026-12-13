@@ -375,7 +375,7 @@ function parseMarketNews(xml,source,now=Date.now()) {
   const articles=[];
   for (const [,tag,item] of xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
     const time=Date.parse(field(item,'pubDate')||field(item,'dc:date')||field(item,'published')||field(item,'updated'));
-    const title=field(item,'title').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+    const title=decode(field(item,'title')).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
     if (!title || !Number.isFinite(time) || time>now+300000 || now-time>30*86400000) continue;
     const raw=tag.toLowerCase()==='entry'
       ? decode(item.match(/<link\b[^>]*\bhref=["']([^"']+)["']/i)?.[1]||'')
@@ -435,7 +435,7 @@ async function handler(request,env,ctx) {
       data=>data.feeds?.some(feed=>feed.status==='current'));
   }
   if (url.pathname === '/api/market-news') {
-    return cachedMarket(url,'/internal-cache/market-news-v2',marketNews,180000,ctx,data=>data.articles?.length>0 && !data.stale);
+    return cachedMarket(url,'/internal-cache/market-news-v3',marketNews,180000,ctx,data=>data.articles?.length>0 && !data.stale);
   }
   if (url.pathname === '/api/market-overview') {
     return cachedMarket(url,'/internal-cache/overview',marketOverview,180000,ctx,
