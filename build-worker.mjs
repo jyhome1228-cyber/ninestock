@@ -30,7 +30,7 @@ function candles(rows,frame) {
 
 async function primaryRows(symbol,frame) {
   const url = new URL('https://fchart.stock.naver.com/sise.nhn');
-  url.search = new URLSearchParams({symbol,timeframe:frame,count:frame==='minute'?'840':'280',requestType:'0'});
+  url.search = new URLSearchParams({symbol,timeframe:frame,count:frame==='minute'?'1800':'280',requestType:'0'});
   const response = await fetch(url,{signal:AbortSignal.timeout(7500),cf:{cacheEverything:true,cacheTtl:60}});
   if (!response.ok) throw new Error('Primary chart source unavailable');
   const xml = await response.text();
