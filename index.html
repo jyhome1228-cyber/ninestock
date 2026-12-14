@@ -37,7 +37,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disa
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 a{color:inherit;text-underline-offset:3px}
 header{background:var(--panel);border-bottom:1px solid var(--line)}
-.wrap{width:min(1280px,100% - 64px);margin:auto}
+.wrap{width:min(1440px,100% - 64px);margin:auto}
 .mast,.intro,.chartTop,.toolbar,.catalogHead,.catalogFoot,.chartControls,.referenceHeading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .mast{min-height:62px}.brand{display:inline-flex;align-items:center;gap:7px;font-size:17px;font-weight:850;letter-spacing:-.03em}.brand img{display:block;width:23px;height:23px}
 .mastActions{display:flex;align-items:center;gap:8px}
@@ -190,9 +190,6 @@ input::placeholder{color:var(--muted)}
 .feedHomeLinks .feedStory{padding:7px 0;font-size:14px}
 @media(max-width:780px){.newsDesk{grid-template-columns:1fr}.newsDeskSide{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.newsDeskSide,.feedFeatureGrid{grid-template-columns:1fr}.feedFeatureGrid .feedStory:first-child{grid-row:auto;min-height:108px;padding:14px}.newsFeedPanel{padding:15px}}
-@media(min-width:961px){
-  .mast.wrap{width:min(1440px,100% - 64px)}
-}
 @media(min-width:1200px){
   .mast{display:grid;grid-template-columns:1fr auto 1fr;column-gap:20px}
   .mast .brand{justify-self:start}
@@ -1520,9 +1517,13 @@ async function drawKoreanStock(symbol,view,{retryOnFailure=true}={}) {
     const ended=useMinutes && regular.at(-1)[0].slice(8)==='1530';
     const stale=Boolean(useMinutes?minute.stale:daily.stale);
     const closingLabel=ended?'장마감':useMinutes?'최근 분봉':'일봉 기준';
-    const previous=useMinutes?minute.rows.findLast(row=>row[0].slice(0,8)<stamp && row[0].slice(8)==='1530')?.[4]:daily.rows.at(-2)?.[4];
+    // Match the displayed session, even if the day feed already includes today's partial candle.
+    const priorDay=dailyRows.findLast(row=>row[0]<stamp && valid(row[4]));
+    const priorMinute=useMinutes && minute.rows.findLast(row=>row[0].slice(0,8)<stamp && row[0].slice(8)==='1530' && valid(row[4]));
+    const previous=priorMinute && (!priorDay || priorMinute[0].slice(0,8)>priorDay[0] ||
+      (daily.stale && priorMinute[0].slice(0,8)===priorDay[0])) ? priorMinute : priorDay;
     equitySummaries.set(symbol,{
-      price:last[4],prev:previous,
+      price:last[4],prev:previous?.[4],prevDate:previous?.[0].slice(0,8),
       high:useMinutes?Math.max(...regular.map(row=>row[2])):last[2],
       low:useMinutes?Math.min(...regular.map(row=>row[3])):last[3],
       stamp:last[0],basis:formatDate(stamp)+' '+closingLabel+(stale?' · 저장 시세':'')
@@ -1592,6 +1593,8 @@ function aggregateMinutes(rows,size=5) {
 function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
   const type = stockStyle;
   const range = stockRange;
+  const dayEquity=range==='1D' && !activeStock.startsWith('COINBASE:');
+  const lineBase=dayEquity?equitySummaries.get(activeStock)?.prev:rows[0][comparisonLabels[range]?4:1];
   if (comparisonLabels[range]) {
     const first=rows[0],last=rows.at(-1);
     if (rows.length>=2 && valid(first[4]) && valid(last[4])) {
@@ -1682,7 +1685,7 @@ function paintMarketSeries(view,rows,frame,stale,denomination='KRW') {
       });
     }
     if (type !== 'candle') {
-      const stroke = trendStroke(percent(rows.at(-1)[4],rows[0][comparisonLabels[range]?4:1]));
+      const stroke = trendStroke(percent(rows.at(-1)[4],lineBase));
       const trace = () => rows.forEach((row,index) => index ? ctx.lineTo(x(index),y(row[4])) : ctx.moveTo(x(index),y(row[4])));
       if (type === 'area') {
         ctx.beginPath(); trace(); ctx.lineTo(right,bottom); ctx.lineTo(pointStart,bottom); ctx.closePath();
@@ -1794,7 +1797,18 @@ function renderEquitySummary(symbol) {
   const value = quote?.price;
   const change = percent(value,quote?.prev);
   $('cryptoPrice').textContent = displayEquity(value,symbol);
-  renderChartComparison(symbol,'이전 거래일 대비',change);
+  const date=quote?.prevDate;
+  const label=date?Number(date.slice(4,6))+'월 '+Number(date.slice(6,8))+'일 종가':'직전 거래일 종가';
+  renderChartComparison(symbol,label+' 대비',change);
+  if(stockRange==='1D' && change!==null){
+    const rate=currency===stockCurrency(symbol)?1:!valid(fx?.rate)?null:currency==='KRW'?fx.rate:1/fx.rate;
+    if(rate){
+      const scale=currency==='KRW'?1:100;
+      const amount=(Math.round(value*rate*scale)-Math.round(quote.prev*rate*scale))/scale;
+      const money=currency==='KRW'?whole.format(Math.abs(amount))+'원':'$'+decimal.format(Math.abs(amount));
+      $('cryptoChange').textContent=label+' 대비 '+(amount>0?'+':amount<0?'-':'')+money+' ('+signed(change)+')';
+    }
+  }
   $('cryptoClose').textContent = displayEquity(quote?.prev,symbol);
   $('cryptoHigh').textContent = displayEquity(quote?.high,symbol);
   $('cryptoLow').textContent = displayEquity(quote?.low,symbol);
@@ -2773,6 +2787,7 @@ function applyMarket() {
   refreshCryptoQuotes();
 }
 
+buildRows();
 buildDashboard();
 buildFeedMarkets();
 window.addEventListener('hashchange',applyMarket);
@@ -2780,7 +2795,6 @@ applyMarket();
 renderCatalog();
 loadCatalog();
 
-buildRows();
 bindGroup('filters','filter',value => { filter = value; render(); });
 bindGroup('periods','period',value => { period = value; loadChart(); });
 new ResizeObserver(draw).observe($('chart'));
