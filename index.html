@@ -311,7 +311,7 @@ input::placeholder{color:var(--muted)}
 <h2 id="pickCount"></h2>
 <div class="seg" id="pickFilters"><button data-kind="all" aria-pressed="true">전체</button><button data-kind="kr" aria-pressed="false">국내</button><button data-kind="us" aria-pressed="false">미국</button></div>
 <div id="pickList"></div>
-<p id="pickNotice" class="small homeNote" role="status">이 브라우저에 저장돼요. 최근 일봉과 전 거래일 대비 등락률을 표시해요. 환율이 없으면 거래 통화로 보여드려요.</p>
+<p id="pickNotice" class="small homeNote" role="status">이 브라우저에 저장돼요. 국내 정규장 분봉·미국 일봉과 전 거래일 대비 등락률을 표시해요. 환율이 없으면 거래 통화로 보여드려요.</p>
 </div></section>
 <nav class="newsSwitch" id="newsSwitch" aria-label="뉴스 메뉴" hidden><a href="#news">시장 뉴스</a><a href="#weekly">발표 일정</a></nav>
 <section id="marketNewsView" class="newsPage" hidden aria-labelledby="marketNewsTitle">
@@ -1002,9 +1002,10 @@ async function refreshCloses(){
   await Promise.allSettled(assets.map(async a=>{
     try{
       const kr=a.region==='kr';
-      const result=kr?await fetchKoreanHistory(a.ticker,'day'):await fetchUsChart(homeStockSymbols[a.ticker],'5D');
+      const result=kr?await fetchKoreanHistory(a.ticker,'minute'):await fetchUsChart(homeStockSymbols[a.ticker],'5D');
       const clock=kr?dateStamp(Date.now()):newYorkMarketClock.formatToParts(Date.now()).filter(p=>p.type!=='literal').map(p=>p.value).join('');
-      const rows=result.rows.filter(r=>/^\d{8}$/.test(r[0])&&valid(r[4])&&r[0]+(kr?'1530':'1600')<=clock);
+      const rows=kr?result.rows.filter(r=>r[0].endsWith('1530')&&r[0]<=clock&&valid(r[4])).map(r=>[r[0].slice(0,8),...r.slice(1)])
+        :result.rows.filter(r=>/^\d{8}$/.test(r[0])&&valid(r[4])&&r[0]+'1600'<=clock);
       const last=rows.at(-1);
       if(!last||last[0]<homeCloseQuotes[a.symbol]?.date)return;
       homeCloseQuotes[a.symbol]={date:last[0],price:last[4],prev:rows.at(-2)?.[4],points:rows.slice(-10).map(r=>r[4])};
@@ -1454,6 +1455,21 @@ function readKoreanHistory() {
 }
 const koreanHistory = new Map(readKoreanHistory());
 
+// The provider's day candle can include evening trades. Keep exact session closes separately.
+const regularCloses=new Map();
+function keepCloses(ticker,rows){
+  const map=regularCloses.get(ticker)||new Map();
+  for(const r of rows||[])if(/^\d{8}1530$/.test(r[0])&&valid(r[4]))map.set(r[0].slice(0,8),r);
+  regularCloses.set(ticker,map);
+  return map;
+}
+function sessionClose(ticker,stamp,days,minutes){
+  const map=keepCloses(ticker,minutes);
+  const date=[...(minutes||[]).map(r=>r[0].slice(0,8)),...days.map(r=>r[0])].filter(d=>d<stamp).sort().at(-1);
+  if(!date)return;
+
+  return map.get(date);
+}
 function storeKoreanHistory(key,result) {
   if (result.stale) return;
   koreanHistory.delete(key);
@@ -1479,6 +1495,7 @@ function fetchKoreanHistory(ticker,frame) {
       return response.json();
     }).then(result=>{
       if (!result?.rows?.length) throw Error('Missing chart history');
+      if(frame==='minute')keepCloses(ticker,result.rows);
       storeKoreanHistory(key,result);
       if (result.stale && koreanSeries.get(key)?.data===data) koreanSeries.delete(key);
       return result;
@@ -1500,6 +1517,8 @@ async function drawKoreanStock(symbol,view,{retryOnFailure=true}={}) {
   const intraday=range==='1D',size=chartGranularity==='1m'?1:5;
   let daily=lastKoreanHistory(ticker+':day');
   let minute=intraday?lastKoreanHistory(ticker+':minute'):null;
+  keepCloses(ticker,homeSeed.krx?.[ticker+':minute']);
+  keepCloses(ticker,minute?.rows);
   const today=dateStamp(Date.now()).slice(0,8);
   const credit=view.parentElement.querySelector('.tradingview-widget-copyright a');
   const formatDate=stamp=>stamp.slice(0,4)+'.'+stamp.slice(4,6)+'.'+stamp.slice(6,8);
@@ -1518,10 +1537,7 @@ async function drawKoreanStock(symbol,view,{retryOnFailure=true}={}) {
     const stale=Boolean(useMinutes?minute.stale:daily.stale);
     const closingLabel=ended?'장마감':useMinutes?'최근 분봉':'일봉 기준';
     // Match the displayed session, even if the day feed already includes today's partial candle.
-    const priorDay=dailyRows.findLast(row=>row[0]<stamp && valid(row[4]));
-    const priorMinute=useMinutes && minute.rows.findLast(row=>row[0].slice(0,8)<stamp && row[0].slice(8)==='1530' && valid(row[4]));
-    const previous=priorMinute && (!priorDay || priorMinute[0].slice(0,8)>priorDay[0] ||
-      (daily.stale && priorMinute[0].slice(0,8)===priorDay[0])) ? priorMinute : priorDay;
+    const previous=intraday?sessionClose(ticker,stamp,dailyRows,minute?.rows):dailyRows.at(-2);
     equitySummaries.set(symbol,{
       price:last[4],prev:previous?.[4],prevDate:previous?.[0].slice(0,8),
       high:useMinutes?Math.max(...regular.map(row=>row[2])):last[2],
@@ -1791,14 +1807,19 @@ function renderChartComparison(symbol,dailyLabel,dailyChange=null) {
   output.className='quoteChange '+color(value);
 }
 
+function domesticPercent(price,base){
+  if(!valid(price)||!valid(base))return null;
+  return Math.trunc((price-base)*10000/base)/100;
+}
 function renderEquitySummary(symbol) {
   const quote = equitySummaries.get(symbol);
   if (activeStock !== symbol || symbol.startsWith('COINBASE:')) return;
   const value = quote?.price;
-  const change = percent(value,quote?.prev);
+  const change = symbol.startsWith('KRX:')?domesticPercent(value,quote?.prev):percent(value,quote?.prev);
   $('cryptoPrice').textContent = displayEquity(value,symbol);
   const date=quote?.prevDate;
   const label=date?Number(date.slice(4,6))+'월 '+Number(date.slice(6,8))+'일 종가':'직전 거래일 종가';
+  if(symbol.startsWith('KRX:')) $('closeLabel').textContent=date && stockRange==='1D'?label:'이전 거래일 종가';
   renderChartComparison(symbol,label+' 대비',change);
   if(stockRange==='1D' && change!==null){
     const rate=currency===stockCurrency(symbol)?1:!valid(fx?.rate)?null:currency==='KRW'?fx.rate:1/fx.rate;
@@ -2225,7 +2246,7 @@ const indexViews = new Map(), watchViews = new Map(), homeTrends=new Map();
 const homeCloseSeed = JSON.parse($('homeCloseSeed').textContent);
 const homeIndexState = {};
 const homeCloseQuotes = {...homeCloseSeed.closes};
-const homePriceStorage = 'tickberry:last-home-prices';
+const homePriceStorage = 'tickberry:regular-home-prices-v2';
 const homeStockSymbols = {NVDA:'NASDAQ:NVDA',AVGO:'NASDAQ:AVGO',SOXL:'AMEX:SOXL','005930':'KRX:005930','000660':'KRX:000660'};
 const newYorkMarketClock = new Intl.DateTimeFormat('en-CA',{
   timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
@@ -2263,6 +2284,10 @@ function rememberHomeIndex(key,entry,stale=entry.stale) {
   }
 }
 
+for(const a of assets.filter(item=>item.region==='kr')){
+  const base=homeCloseSeed.closes[a.symbol];
+  if(base)keepCloses(a.ticker,[[base.date+'1530',0,0,0,base.price]]);
+}
 for (const [key,series] of Object.entries(homeCloseSeed.overview)) rememberHomeIndex(key,{series},true);
 for (const [key,series] of Object.entries(homeSeed.overview||{})) rememberHomeIndex(key,{series},true);
 try {
@@ -2672,7 +2697,7 @@ function paintPicks(){
     const key=node.dataset.quoteKey, data=pickPrices.get(key);
     if(!data) continue;
     if(!data.last){node.textContent='시세 확인 불가';continue;}
-    const move=percent(data.last[4],data.prev?.[4]);
+    const move=(key.startsWith('KRX:')?domesticPercent:percent)(data.last[4],data.prev?.[4]);
     const price=displayEquity(data.last[4],key);
     const native=key.startsWith('KRX:')?whole.format(data.last[4])+'원':'$'+(data.last[4]<1?smallDollar:decimal).format(data.last[4]);
     node.replaceChildren(element('strong','',price==='—'?native:price),element('small',color(move),shortTradingDate(data.last[0].slice(0,8))+' · '+signed(move)));
@@ -2715,10 +2740,11 @@ function renderPicks(){
     while(queue.length && version===pickVersion){
       const i=queue.shift();
       try{
-        const result=await (i.region==='kr'?fetchKoreanHistory(i.ticker,'day'):fetchUsChart(i.symbol,'1M'));
-        const rows=result.rows.filter(r=>valid(r[4]));
+        const kr=i.region==='kr';
+        const result=await (kr?fetchKoreanHistory(i.ticker,'minute'):fetchUsChart(i.symbol,'1M'));
+        const rows=result.rows.filter(r=>valid(r[4])&&(!kr||(r[0].slice(8)>='0900'&&r[0].slice(8)<='1530')));
         if(!rows.length)throw Error();
-        pickPrices.set(i.symbol,{last:rows.at(-1),prev:rows.at(-2),expires:Date.now()+120000});
+        pickPrices.set(i.symbol,{last:rows.at(-1),prev:kr?sessionClose(i.ticker,rows.at(-1)[0].slice(0,8),[],rows):rows.at(-2),expires:Date.now()+120000});
       }catch{if(!pickPrices.has(i.symbol))pickPrices.set(i.symbol,{expires:Date.now()+30000});}
       paintPicks();
     }
